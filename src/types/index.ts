@@ -1,0 +1,220 @@
+import type React from 'react';
+
+export type AppSection =
+  | 'my-space'
+  | 'developer-hub'
+  | 'tools'
+  | 'api-explorer'
+  | 'library'
+  | 'widget-studio'
+  | 'settings';
+
+export type ThemeId = 'dark-premium' | 'midnight-blue' | 'graphite' | 'light';
+
+export type WorkspaceLayoutMode = 'grid' | 'column' | 'section';
+
+export type WidgetCategory =
+  | 'productivity'
+  | 'developer'
+  | 'news'
+  | 'information'
+  | 'resources'
+  | 'tools'
+  | 'design'
+  | 'personal';
+
+export interface WidgetSize {
+  w: 1 | 2;
+  h: 1 | 2;
+}
+
+export interface Workspace {
+  id: string;
+  name: string;
+  description: string;
+  icon: string;
+  layoutMode: WorkspaceLayoutMode;
+  createdAt: number;
+  updatedAt: number;
+}
+
+export interface WidgetInstance {
+  id: string;
+  workspaceId: string;
+  widgetId: string;
+  title?: string;
+  order: number;
+  size: WidgetSize;
+  hidden: boolean;
+  locked: boolean;
+  settings: Record<string, unknown>;
+  createdAt: number;
+  updatedAt: number;
+}
+
+export interface WidgetProps<TSettings extends Record<string, unknown> = Record<string, unknown>> {
+  instance: WidgetInstance;
+  settings: TSettings;
+  isEditing: boolean;
+  onUpdateSettings: (next: Partial<TSettings>) => void;
+  refreshSignal: number;
+  onNavigate?: (section: AppSection) => void;
+}
+
+export interface WidgetSettingsProps<TSettings extends Record<string, unknown> = Record<string, unknown>> {
+  settings: TSettings;
+  onChange: (next: Partial<TSettings>) => void;
+}
+
+export interface WidgetDefinition<TSettings extends Record<string, unknown> = Record<string, unknown>> {
+  id: string;
+  name: string;
+  description: string;
+  category: WidgetCategory;
+  icon: string;
+  defaultSize: WidgetSize;
+  minSize: WidgetSize;
+  maxSize?: WidgetSize;
+  defaultSettings: TSettings;
+  component: React.ComponentType<WidgetProps<TSettings>>;
+  settingsComponent?: React.ComponentType<WidgetSettingsProps<TSettings>>;
+  usesExternalApi?: boolean;
+}
+
+export interface TaskItem {
+  id: string;
+  title: string;
+  completed: boolean;
+  priority: 'low' | 'medium' | 'high';
+  workspaceId?: string;
+  createdAt: number;
+  updatedAt: number;
+}
+
+export interface NoteItem {
+  id: string;
+  title: string;
+  content: string;
+  tags: string[];
+  collectionId?: string;
+  pinned: boolean;
+  createdAt: number;
+  updatedAt: number;
+}
+
+export interface BookmarkItem {
+  id: string;
+  title: string;
+  url: string;
+  description: string;
+  tags: string[];
+  collectionId?: string;
+  createdAt: number;
+  updatedAt: number;
+}
+
+export interface SnippetItem {
+  id: string;
+  title: string;
+  language: string;
+  code: string;
+  description: string;
+  tags: string[];
+  collectionId?: string;
+  createdAt: number;
+  updatedAt: number;
+}
+
+export interface CollectionItem {
+  id: string;
+  name: string;
+  description: string;
+  color: string;
+  createdAt: number;
+}
+
+export interface GoalItem {
+  id: string;
+  title: string;
+  targetCount: number;
+  currentCount: number;
+  dateKey: string;
+  completed: boolean;
+  createdAt: number;
+}
+
+export interface SavedRepository {
+  id: string;
+  fullName: string;
+  name: string;
+  owner: string;
+  description: string;
+  htmlUrl: string;
+  language: string;
+  stars: number;
+  forks: number;
+  topics: string[];
+  savedAt: number;
+}
+
+export interface SavedPackage {
+  id: string;
+  ecosystem: 'npm' | 'pypi';
+  name: string;
+  version: string;
+  description: string;
+  homepageUrl?: string;
+  repositoryUrl?: string;
+  savedAt: number;
+}
+
+export interface KeyValuePair {
+  id: string;
+  key: string;
+  value: string;
+  enabled: boolean;
+}
+
+export type HttpMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE' | 'HEAD';
+
+export interface SavedApiRequest {
+  id: string;
+  name: string;
+  method: HttpMethod;
+  url: string;
+  headers: KeyValuePair[];
+  params: KeyValuePair[];
+  body: string;
+  createdAt: number;
+  updatedAt: number;
+}
+
+export interface UserPreferences {
+  id: 'default';
+  theme: ThemeId;
+  accentColor: string;
+  cardOpacity: number;
+  borderRadius: 'sharp' | 'medium' | 'rounded';
+  widgetSpacing: 'compact' | 'comfortable' | 'spacious';
+  density: 'compact' | 'default';
+  sidebarCollapsed: boolean;
+  defaultLanguageFilter: string;
+  weatherCity: string;
+  weatherLat: number;
+  weatherLon: number;
+  showWelcomeBanner: boolean;
+}
+
+export interface CachedResponse {
+  key: string;
+  data: unknown;
+  fetchedAt: number;
+  ttlMs: number;
+}
+
+export interface ToastMessage {
+  id: string;
+  title: string;
+  description?: string;
+  variant: 'info' | 'success' | 'warning' | 'error';
+}

@@ -1,0 +1,6 @@
+{
+  "name": "DevSpace",
+  "description": "Personal Developer Operating System with customizable widgets, developer hub, utilities, API explorer, and local-first storage.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

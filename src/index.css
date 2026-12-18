@@ -1,0 +1,148 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root,
+[data-theme="dark-premium"] {
+  --bg-main: #080B12;
+  --bg-secondary: #0D121D;
+  --bg-surface: #111827;
+  --bg-card: #151F30;
+  --bg-card-hover: #1A263B;
+  --border-default: #253247;
+  --border-subtle: #1B2637;
+  --accent-primary: #3B82F6;
+  --accent-hover: #2563EB;
+  --accent-secondary: #8B5CF6;
+  --accent-cyan: #06B6D4;
+  --status-success: #22C55E;
+  --status-warning: #F59E0B;
+  --status-error: #EF4444;
+  --text-primary: #F8FAFC;
+  --text-secondary: #94A3B8;
+  --text-muted: #64748B;
+  --radius-card: 12px;
+  --radius-control: 8px;
+  --grid-gap: 16px;
+  --card-opacity: 1;
+  --font-display: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-sans: "DM Sans", -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+[data-theme="midnight-blue"] {
+  --bg-main: #060913;
+  --bg-secondary: #0B1120;
+  --bg-surface: #0F172A;
+  --bg-card: #131E36;
+  --bg-card-hover: #192746;
+  --border-default: #1E3252;
+  --border-subtle: #16233B;
+  --accent-primary: #38BDF8;
+  --accent-hover: #0284C7;
+  --accent-secondary: #818CF8;
+  --accent-cyan: #22D3EE;
+  --status-success: #22C55E;
+  --status-warning: #F59E0B;
+  --status-error: #EF4444;
+  --text-primary: #F8FAFC;
+  --text-secondary: #94A3B8;
+  --text-muted: #64748B;
+}
+
+[data-theme="graphite"] {
+  --bg-main: #0C0D10;
+  --bg-secondary: #131419;
+  --bg-surface: #181A20;
+  --bg-card: #1D2028;
+  --bg-card-hover: #242833;
+  --border-default: #2E3340;
+  --border-subtle: #232732;
+  --accent-primary: #3B82F6;
+  --accent-hover: #2563EB;
+  --accent-secondary: #A78BFA;
+  --accent-cyan: #06B6D4;
+  --status-success: #22C55E;
+  --status-warning: #F59E0B;
+  --status-error: #EF4444;
+  --text-primary: #F4F4F5;
+  --text-secondary: #A1A1AA;
+  --text-muted: #71717A;
+}
+
+[data-theme="light"] {
+  --bg-main: #F8FAFC;
+  --bg-secondary: #F1F5F9;
+  --bg-surface: #FFFFFF;
+  --bg-card: #FFFFFF;
+  --bg-card-hover: #F8FAFC;
+  --border-default: #CBD5E1;
+  --border-subtle: #E2E8F0;
+  --accent-primary: #2563EB;
+  --accent-hover: #1D4ED8;
+  --accent-secondary: #7C3AED;
+  --accent-cyan: #0891B2;
+  --status-success: #16A34A;
+  --status-warning: #D97706;
+  --status-error: #DC2626;
+  --text-primary: #0F172A;
+  --text-secondary: #475569;
+  --text-muted: #64748B;
+}
+
+@layer base {
+  html,
+  body {
+    background-color: var(--bg-main);
+    color: var(--text-primary);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    letter-spacing: 0.005em;
+  }
+
+  h1, h2, h3, h4, .font-display {
+    font-family: var(--font-display);
+    text-wrap: balance;
+  }
+
+  code, pre, kbd, .font-mono {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+  }
+
+  *:focus-visible {
+    outline: 2px solid var(--accent-primary);
+    outline-offset: 2px;
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Subtle custom scrollbars matching Dark Premium aesthetic */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--border-default);
+  border-radius: 3px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--text-muted);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
