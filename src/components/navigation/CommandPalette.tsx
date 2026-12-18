@@ -277,7 +277,7 @@ export const CommandPalette: React.FC = () => {
             </kbd>
           </div>
 
-          <div className="max-h-80 overflow-y-auto p-2">
+          <div role="listbox" aria-label="Matching commands" className="max-h-80 overflow-y-auto p-2">
             {filtered.length === 0 ? (
               <p className="py-8 text-center text-xs text-[var(--text-muted)]">
                 No matching commands or saved items.
@@ -289,6 +289,8 @@ export const CommandPalette: React.FC = () => {
                   <button
                     key={action.id}
                     type="button"
+                    role="option"
+                    aria-selected={active}
                     onMouseEnter={() => setSelectedIndex(idx)}
                     onClick={() => void execute(action)}
                     className={`flex w-full items-center justify-between gap-3 rounded-[var(--radius-control)] px-3 py-2 text-left cursor-pointer ${

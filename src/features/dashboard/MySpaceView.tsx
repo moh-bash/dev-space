@@ -30,7 +30,12 @@ import {
   X,
 } from 'lucide-react';
 import { useAppStore } from '@/src/stores/appStore';
-import { getWidgetDefinition, WIDGET_CATEGORY_LABELS, WIDGET_REGISTRY } from '@/src/widgets/core/registry';
+import {
+  getWidgetDefinition,
+  sanitizeWidgetSettings,
+  WIDGET_CATEGORY_LABELS,
+  WIDGET_REGISTRY,
+} from '@/src/widgets/core/registry';
 import { WidgetFrame } from '@/src/widgets/core/WidgetFrame';
 import { WidgetErrorBoundary } from '@/src/widgets/core/WidgetErrorBoundary';
 import { Button, ConfirmDialog, EmptyState, Input, Modal } from '@/src/components/ui/Primitives';
@@ -42,17 +47,22 @@ function SortableWidgetCard({
   isEditing,
   refreshSignal,
   layoutMode,
+  canMoveUp,
+  canMoveDown,
   onConfigure,
 }: {
   instance: WidgetInstance;
   isEditing: boolean;
   refreshSignal: number;
   layoutMode: WorkspaceLayoutMode;
+  canMoveUp: boolean;
+  canMoveDown: boolean;
   onConfigure: (instance: WidgetInstance) => void;
 }) {
   const updateWidgetInstance = useAppStore((s) => s.updateWidgetInstance);
   const removeWidgetInstance = useAppStore((s) => s.removeWidgetInstance);
   const duplicateWidgetInstance = useAppStore((s) => s.duplicateWidgetInstance);
+  const moveWidgetOrder = useAppStore((s) => s.moveWidgetOrder);
   const setSection = useAppStore((s) => s.setSection);
 
   const [localRefresh, setLocalRefresh] = useState(0);
@@ -73,6 +83,7 @@ function SortableWidgetCard({
   if (!definition) return null;
 
   const WidgetComponent = definition.component;
+  const safeSettings = sanitizeWidgetSettings(instance.widgetId, instance.settings);
 
   const spanClasses =
     layoutMode === 'column'
@@ -103,16 +114,20 @@ function SortableWidgetCard({
         onToggleHide={() => void updateWidgetInstance(instance.id, { hidden: true })}
         onDuplicate={() => void duplicateWidgetInstance(instance.id)}
         onResize={(size) => void updateWidgetInstance(instance.id, { size })}
+        onMoveUp={() => moveWidgetOrder(instance.id, 'up')}
+        onMoveDown={() => moveWidgetOrder(instance.id, 'down')}
+        canMoveUp={canMoveUp}
+        canMoveDown={canMoveDown}
         dragHandleProps={{ ...attributes, ...listeners }}
       >
         <WidgetErrorBoundary widgetName={definition.name}>
           <WidgetComponent
             instance={instance}
-            settings={{ ...definition.defaultSettings, ...instance.settings }}
+            settings={safeSettings}
             isEditing={isEditing}
             onUpdateSettings={(next) =>
               void updateWidgetInstance(instance.id, {
-                settings: { ...instance.settings, ...next },
+                settings: { ...safeSettings, ...next },
               })
             }
             refreshSignal={refreshSignal + localRefresh}
@@ -129,6 +144,7 @@ export const MySpaceView: React.FC = () => {
     workspaces,
     activeWorkspaceId,
     widgets,
+    preferences,
     isEditingWorkspace,
     switchWorkspace,
     createWorkspace,
@@ -141,6 +157,7 @@ export const MySpaceView: React.FC = () => {
     addWidgetToActiveWorkspace,
     updateWidgetInstance,
     restoreDefaultWorkspaceLayout,
+    updatePreferences,
     setSection,
   } = useAppStore();
 
@@ -153,6 +170,9 @@ export const MySpaceView: React.FC = () => {
   const [newWsModalOpen, setNewWsModalOpen] = useState(false);
   const [newWsName, setNewWsName] = useState('');
   const [newWsDesc, setNewWsDesc] = useState('');
+  const [renameWsOpen, setRenameWsOpen] = useState(false);
+  const [renameWsName, setRenameWsName] = useState('');
+  const [renameWsDesc, setRenameWsDesc] = useState('');
   const [configWidget, setConfigWidget] = useState<WidgetInstance | null>(null);
   const [resetConfirmOpen, setResetConfirmOpen] = useState(false);
   const [deleteWsConfirmOpen, setDeleteWsConfirmOpen] = useState(false);
@@ -166,10 +186,11 @@ export const MySpaceView: React.FC = () => {
   const handleDragEnd = (event: DragEndEvent) => {
     const { active, over } = event;
     if (!over || active.id === over.id) return;
-    const oldIndex = widgets.findIndex((w) => w.id === active.id);
-    const newIndex = widgets.findIndex((w) => w.id === over.id);
+    const oldIndex = visibleWidgets.findIndex((w) => w.id === active.id);
+    const newIndex = visibleWidgets.findIndex((w) => w.id === over.id);
     if (oldIndex === -1 || newIndex === -1) return;
-    const reordered = arrayMove(widgets, oldIndex, newIndex).map((item, idx) => ({
+    const movedVisible = arrayMove(visibleWidgets, oldIndex, newIndex);
+    const reordered = [...movedVisible, ...hiddenWidgets].map((item, idx) => ({
       ...item,
       order: idx,
     }));
@@ -183,6 +204,16 @@ export const MySpaceView: React.FC = () => {
     setNewWsName('');
     setNewWsDesc('');
     setNewWsModalOpen(false);
+  };
+
+  const handleRenameWorkspace = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!activeWorkspace || !renameWsName.trim()) return;
+    await updateWorkspace(activeWorkspace.id, {
+      name: renameWsName.trim(),
+      description: renameWsDesc.trim(),
+    });
+    setRenameWsOpen(false);
   };
 
   const layoutMode: WorkspaceLayoutMode = activeWorkspace?.layoutMode ?? 'grid';
@@ -218,16 +249,21 @@ export const MySpaceView: React.FC = () => {
               className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 auto-rows-[minmax(200px,auto)] grid-flow-dense"
               style={{ gap: 'var(--grid-gap)' }}
             >
-              {items.map((instance) => (
-                <SortableWidgetCard
-                  key={instance.id}
-                  instance={instance}
-                  isEditing={isEditingWorkspace}
-                  refreshSignal={refreshSignal}
-                  layoutMode="grid"
-                  onConfigure={setConfigWidget}
-                />
-              ))}
+              {items.map((instance) => {
+                const visIdx = visibleWidgets.findIndex((v) => v.id === instance.id);
+                return (
+                  <SortableWidgetCard
+                    key={instance.id}
+                    instance={instance}
+                    isEditing={isEditingWorkspace}
+                    refreshSignal={refreshSignal}
+                    layoutMode="grid"
+                    canMoveUp={visIdx > 0}
+                    canMoveDown={visIdx < visibleWidgets.length - 1}
+                    onConfigure={setConfigWidget}
+                  />
+                );
+              })}
             </div>
           </div>
         ))}
@@ -265,6 +301,20 @@ export const MySpaceView: React.FC = () => {
             <FolderPlus className="h-3.5 w-3.5" />
             New Workspace
           </Button>
+          {activeWorkspace && (
+            <Button
+              size="sm"
+              variant="ghost"
+              aria-label="Rename current workspace"
+              onClick={() => {
+                setRenameWsName(activeWorkspace.name);
+                setRenameWsDesc(activeWorkspace.description);
+                setRenameWsOpen(true);
+              }}
+            >
+              <Pencil className="h-3.5 w-3.5 text-[var(--text-muted)]" />
+            </Button>
+          )}
           {workspaces.length > 1 && (
             <Button
               size="sm"
@@ -348,6 +398,31 @@ export const MySpaceView: React.FC = () => {
         </div>
       </div>
 
+      {/* First-Run Onboarding Banner */}
+      {preferences.showWelcomeBanner && !isEditingWorkspace && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius-card)] border border-[var(--border-default)] bg-[var(--bg-card)] px-4 py-3 text-xs">
+          <div className="space-y-0.5">
+            <p className="font-display text-sm font-semibold text-[var(--text-primary)]">
+              Welcome to DevSpace — Your Local-First Developer OS
+            </p>
+            <p className="text-[var(--text-secondary)]">
+              Switch between Development, Learning, and Personal workspaces above, press{' '}
+              <kbd className="rounded border border-[var(--border-default)] bg-[var(--bg-secondary)] px-1.5 py-0.5 font-mono text-[11px] text-[var(--text-primary)]">
+                Ctrl+K
+              </kbd>{' '}
+              to jump anywhere, or click Edit Layout to customize widgets. Everything stays in your browser&apos;s IndexedDB.
+            </p>
+          </div>
+          <Button
+            size="sm"
+            variant="ghost"
+            onClick={() => void updatePreferences({ showWelcomeBanner: false })}
+          >
+            Dismiss
+          </Button>
+        </div>
+      )}
+
       {isEditingWorkspace && (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius-control)] border border-[var(--accent-primary)]/40 bg-[var(--accent-primary)]/10 px-4 py-2.5 text-xs text-[var(--text-primary)]">
           <span>
@@ -404,13 +479,15 @@ export const MySpaceView: React.FC = () => {
                 className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3"
                 style={{ gap: 'var(--grid-gap)' }}
               >
-                {visibleWidgets.map((instance) => (
+                {visibleWidgets.map((instance, idx) => (
                   <SortableWidgetCard
                     key={instance.id}
                     instance={instance}
                     isEditing={isEditingWorkspace}
                     refreshSignal={refreshSignal}
                     layoutMode="column"
+                    canMoveUp={idx > 0}
+                    canMoveDown={idx < visibleWidgets.length - 1}
                     onConfigure={setConfigWidget}
                   />
                 ))}
@@ -424,13 +501,15 @@ export const MySpaceView: React.FC = () => {
                 }`}
                 style={{ gap: 'var(--grid-gap)' }}
               >
-                {visibleWidgets.map((instance) => (
+                {visibleWidgets.map((instance, idx) => (
                   <SortableWidgetCard
                     key={instance.id}
                     instance={instance}
                     isEditing={isEditingWorkspace}
                     refreshSignal={refreshSignal}
                     layoutMode="grid"
+                    canMoveUp={idx > 0}
+                    canMoveDown={idx < visibleWidgets.length - 1}
                     onConfigure={setConfigWidget}
                   />
                 ))}
@@ -527,6 +606,44 @@ export const MySpaceView: React.FC = () => {
         </form>
       </Modal>
 
+      {/* Rename Workspace Modal */}
+      <Modal
+        open={renameWsOpen}
+        onOpenChange={setRenameWsOpen}
+        title="Rename Workspace"
+        maxWidth="max-w-md"
+      >
+        <form onSubmit={handleRenameWorkspace} className="space-y-3">
+          <div>
+            <label className="mb-1 block text-xs font-medium text-[var(--text-secondary)]">
+              Workspace Name
+            </label>
+            <Input
+              required
+              value={renameWsName}
+              onChange={(e) => setRenameWsName(e.target.value)}
+            />
+          </div>
+          <div>
+            <label className="mb-1 block text-xs font-medium text-[var(--text-secondary)]">
+              Description
+            </label>
+            <Input
+              value={renameWsDesc}
+              onChange={(e) => setRenameWsDesc(e.target.value)}
+            />
+          </div>
+          <div className="flex justify-end gap-2 pt-2">
+            <Button type="button" variant="ghost" onClick={() => setRenameWsOpen(false)}>
+              Cancel
+            </Button>
+            <Button type="submit" variant="primary">
+              Save Workspace
+            </Button>
+          </div>
+        </form>
+      </Modal>
+
       {/* Configure Widget Modal */}
       <Modal
         open={Boolean(configWidget)}
@@ -555,9 +672,12 @@ export const MySpaceView: React.FC = () => {
             {ConfigSettingsComponent && (
               <div className="border-t border-[var(--border-subtle)] pt-3">
                 <ConfigSettingsComponent
-                  settings={{ ...configDef.defaultSettings, ...configWidget.settings }}
+                  settings={sanitizeWidgetSettings(configWidget.widgetId, configWidget.settings)}
                   onChange={(next) => {
-                    const merged = { ...configWidget.settings, ...next };
+                    const merged = sanitizeWidgetSettings(configWidget.widgetId, {
+                      ...configWidget.settings,
+                      ...next,
+                    });
                     setConfigWidget({ ...configWidget, settings: merged });
                     void updateWidgetInstance(configWidget.id, { settings: merged });
                   }}

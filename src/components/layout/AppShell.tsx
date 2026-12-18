@@ -65,6 +65,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
             key={id}
             type="button"
             title={compact ? label : undefined}
+            aria-current={active ? 'page' : undefined}
             onClick={() => setSection(id)}
             className={`flex w-full items-center gap-3 rounded-[var(--radius-control)] px-3 py-2 text-sm font-medium whitespace-nowrap cursor-pointer transition-colors ${
               active
@@ -231,14 +232,15 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
           aria-label="Mobile quick navigation"
           className="fixed bottom-0 left-0 right-0 z-30 flex h-14 items-center justify-around border-t border-[var(--border-subtle)] bg-[var(--bg-secondary)]/95 backdrop-blur-sm md:hidden"
         >
-          {NAV_ITEMS.slice(0, 5).map(({ id, label, Icon }) => {
+          {NAV_ITEMS.slice(0, 4).map(({ id, label, Icon }) => {
             const active = activeSection === id;
             return (
               <button
                 key={id}
                 type="button"
+                aria-current={active ? 'page' : undefined}
                 onClick={() => setSection(id)}
-                className={`flex flex-col items-center justify-center gap-0.5 px-2 py-1 text-[10px] font-medium cursor-pointer ${
+                className={`flex min-h-[44px] min-w-[44px] flex-col items-center justify-center gap-0.5 px-2 py-1 text-[10px] font-medium cursor-pointer ${
                   active ? 'text-[var(--accent-primary)]' : 'text-[var(--text-muted)]'
                 }`}
               >
@@ -247,6 +249,19 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
               </button>
             );
           })}
+          <button
+            type="button"
+            onClick={() => setMobileMenuOpen(true)}
+            aria-label="Open more navigation sections"
+            className={`flex min-h-[44px] min-w-[44px] flex-col items-center justify-center gap-0.5 px-2 py-1 text-[10px] font-medium cursor-pointer ${
+              ['library', 'widget-studio', 'settings'].includes(activeSection)
+                ? 'text-[var(--accent-primary)]'
+                : 'text-[var(--text-muted)]'
+            }`}
+          >
+            <Menu className="h-4 w-4" />
+            <span>More</span>
+          </button>
         </nav>
       </div>
     </div>

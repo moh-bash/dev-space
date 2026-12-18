@@ -1,8 +1,8 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import CodeMirror from '@uiw/react-codemirror';
 import { json } from '@codemirror/lang-json';
 import { oneDark } from '@codemirror/theme-one-dark';
-import { AlertCircle, Copy, Play, Plus, Save, Trash2 } from 'lucide-react';
+import { AlertCircle, Copy, Play, Plus, Save, Square, Trash2 } from 'lucide-react';
 import { apiRequestRepo } from '@/src/database/repositories';
 import { generateId, validateApiExplorerUrl } from '@/src/lib/security';
 import { useAppStore } from '@/src/stores/appStore';
@@ -39,6 +39,7 @@ export const ApiExplorerView: React.FC = () => {
     prettyJson: string | null;
   } | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const activeControllerRef = useRef<AbortController | null>(null);
 
   const loadSaved = async () => {
     setSavedRequests(await apiRequestRepo.list());
@@ -46,6 +47,9 @@ export const ApiExplorerView: React.FC = () => {
 
   useEffect(() => {
     void loadSaved();
+    return () => {
+      activeControllerRef.current?.abort();
+    };
   }, []);
 
   const loadIntoEditor = (req: SavedApiRequest) => {
@@ -69,6 +73,13 @@ export const ApiExplorerView: React.FC = () => {
     return u.toString();
   };
 
+  const handleCancel = () => {
+    activeControllerRef.current?.abort();
+    activeControllerRef.current = null;
+    setSending(false);
+    setErrorMsg('Request canceled.');
+  };
+
   const handleSend = async () => {
     setErrorMsg(null);
     let targetUrl: string;
@@ -85,6 +96,11 @@ export const ApiExplorerView: React.FC = () => {
       return;
     }
 
+    activeControllerRef.current?.abort();
+    const controller = new AbortController();
+    activeControllerRef.current = controller;
+    const timeoutId = setTimeout(() => controller.abort(), 15_000);
+
     setSending(true);
     const start = performance.now();
     try {
@@ -98,6 +114,7 @@ export const ApiExplorerView: React.FC = () => {
       const init: RequestInit = {
         method,
         headers: reqHeaders,
+        signal: controller.signal,
       };
       if (!['GET', 'HEAD'].includes(method) && body.trim()) {
         init.body = body;
@@ -126,11 +143,19 @@ export const ApiExplorerView: React.FC = () => {
         prettyJson,
       });
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Request failed';
-      setErrorMsg(
-        `Request could not complete in the browser (${msg}). Public APIs without Access-Control-Allow-Origin headers are blocked by browser CORS policy.`,
-      );
+      if (err instanceof DOMException && err.name === 'AbortError') {
+        setErrorMsg('Request canceled or timed out.');
+      } else {
+        const msg = err instanceof Error ? err.message : 'Request failed';
+        setErrorMsg(
+          `Request could not complete in the browser (${msg}). Public APIs without Access-Control-Allow-Origin headers are blocked by browser CORS policy.`,
+        );
+      }
     } finally {
+      clearTimeout(timeoutId);
+      if (activeControllerRef.current === controller) {
+        activeControllerRef.current = null;
+      }
       setSending(false);
     }
   };
@@ -315,10 +340,17 @@ export const ApiExplorerView: React.FC = () => {
                 placeholder="https://api.example.com/v1/resource"
                 className="flex-1 font-mono text-xs"
               />
-              <Button variant="primary" onClick={() => void handleSend()} disabled={sending}>
-                <Play className="h-3.5 w-3.5" />
-                {sending ? 'Sending...' : 'Send'}
-              </Button>
+              {sending ? (
+                <Button variant="danger" onClick={handleCancel}>
+                  <Square className="h-3.5 w-3.5" />
+                  Cancel
+                </Button>
+              ) : (
+                <Button variant="primary" onClick={() => void handleSend()}>
+                  <Play className="h-3.5 w-3.5" />
+                  Send
+                </Button>
+              )}
             </div>
 
             <div className="flex items-center gap-1 border-b border-[var(--border-subtle)] pb-2">

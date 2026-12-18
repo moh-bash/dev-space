@@ -24,12 +24,53 @@ const queryClient = new QueryClient({
 
 export default function App() {
   const initialized = useAppStore((s) => s.initialized);
+  const initError = useAppStore((s) => s.initError);
   const activeSection = useAppStore((s) => s.activeSection);
   const init = useAppStore((s) => s.init);
+  const resetAndRecover = useAppStore((s) => s.resetAndRecover);
 
   useEffect(() => {
     void init();
   }, [init]);
+
+  if (initError) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-[var(--bg-main)] p-6 text-[var(--text-primary)]">
+        <div className="w-full max-w-md rounded-[var(--radius-card)] border border-[var(--border-default)] bg-[var(--bg-card)] p-6 space-y-4">
+          <div className="flex items-center gap-3">
+            <img src="/icon.svg" alt="DevSpace" className="h-9 w-9 rounded-lg" />
+            <div>
+              <h1 className="font-display text-base font-bold text-[var(--text-primary)]">
+                Unable to initialize local workspace
+              </h1>
+              <p className="text-xs text-[var(--text-secondary)]">
+                DevSpace requires browser IndexedDB storage to keep your data locally.
+              </p>
+            </div>
+          </div>
+          <div className="rounded-[var(--radius-control)] border border-[var(--status-error)]/30 bg-[var(--status-error)]/10 p-3 text-xs text-[var(--text-primary)]">
+            {initError}
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={() => void init()}
+              className="h-9 rounded-[var(--radius-control)] bg-[var(--accent-primary)] px-4 text-xs font-medium text-white hover:bg-[var(--accent-hover)] cursor-pointer"
+            >
+              Retry Initialization
+            </button>
+            <button
+              type="button"
+              onClick={() => void resetAndRecover()}
+              className="h-9 rounded-[var(--radius-control)] border border-[var(--border-default)] bg-[var(--bg-secondary)] px-3 text-xs font-medium text-[var(--status-warning)] hover:bg-[var(--bg-surface)] cursor-pointer"
+            >
+              Reset Local Database
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   if (!initialized) {
     return (

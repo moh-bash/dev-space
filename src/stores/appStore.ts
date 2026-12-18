@@ -1,6 +1,8 @@
 import { create } from 'zustand';
+import { verifyDatabaseAvailable } from '@/src/database/db';
 import { DEFAULT_PREFERENCES, ensureSeededDatabase } from '@/src/database/seed';
 import {
+  backupRepo,
   preferencesRepo,
   widgetRepo,
   workspaceRepo,
@@ -16,6 +18,8 @@ import type {
 
 interface AppState {
   initialized: boolean;
+  initializing: boolean;
+  initError: string | null;
   activeSection: AppSection;
   workspaces: Workspace[];
   activeWorkspaceId: string;
@@ -29,6 +33,7 @@ interface AppState {
   activeToolsTab: string;
 
   init: () => Promise<void>;
+  resetAndRecover: () => Promise<void>;
   setSection: (section: AppSection) => void;
   setActiveToolsTab: (tab: string) => void;
   setCommandPaletteOpen: (open: boolean) => void;
@@ -51,6 +56,7 @@ interface AppState {
   duplicateWidgetInstance: (id: string) => Promise<void>;
   restoreDefaultWorkspaceLayout: () => Promise<void>;
 
+  moveWidgetOrder: (id: string, direction: 'up' | 'down') => void;
   updatePreferences: (patch: Partial<Omit<UserPreferences, 'id'>>) => Promise<void>;
   addToast: (toast: Omit<ToastMessage, 'id'>) => void;
   dismissToast: (id: string) => void;
@@ -90,6 +96,8 @@ export function applyPreferencesToDom(prefs: UserPreferences) {
 
 export const useAppStore = create<AppState>((set, get) => ({
   initialized: false,
+  initializing: false,
+  initError: null,
   activeSection: 'my-space',
   workspaces: [],
   activeWorkspaceId: '',
@@ -103,28 +111,67 @@ export const useAppStore = create<AppState>((set, get) => ({
   activeToolsTab: 'json',
 
   init: async () => {
-    await ensureSeededDatabase();
-    const [workspaces, preferences] = await Promise.all([
-      workspaceRepo.list(),
-      preferencesRepo.get(),
-    ]);
+    set({ initializing: true, initError: null });
+    try {
+      await verifyDatabaseAvailable();
+      await ensureSeededDatabase();
+      const [workspaces, preferences] = await Promise.all([
+        workspaceRepo.list(),
+        preferencesRepo.get(),
+      ]);
 
-    applyPreferencesToDom(preferences);
+      applyPreferencesToDom(preferences);
 
-    const savedWsId =
-      typeof localStorage !== 'undefined' ? localStorage.getItem(ACTIVE_WORKSPACE_PREF_KEY) : null;
-    const activeWs =
-      workspaces.find((w) => w.id === savedWsId) ?? workspaces[0];
-    const activeWorkspaceId = activeWs?.id ?? '';
-    const widgets = activeWorkspaceId ? await widgetRepo.listByWorkspace(activeWorkspaceId) : [];
+      let savedWsId: string | null = null;
+      try {
+        savedWsId =
+          typeof localStorage !== 'undefined' ? localStorage.getItem(ACTIVE_WORKSPACE_PREF_KEY) : null;
+      } catch {
+        savedWsId = null;
+      }
 
-    set({
-      initialized: true,
-      workspaces,
-      activeWorkspaceId,
-      widgets,
-      preferences,
-    });
+      const activeWs = workspaces.find((w) => w.id === savedWsId) ?? workspaces[0];
+      const activeWorkspaceId = activeWs?.id ?? '';
+      const widgets = activeWorkspaceId ? await widgetRepo.listByWorkspace(activeWorkspaceId) : [];
+
+      set({
+        initialized: true,
+        initializing: false,
+        initError: null,
+        workspaces,
+        activeWorkspaceId,
+        widgets,
+        preferences,
+      });
+    } catch (error) {
+      const message =
+        error instanceof Error
+          ? error.message
+          : 'Failed to open local IndexedDB storage for DevSpace.';
+      set({
+        initialized: false,
+        initializing: false,
+        initError: message,
+      });
+    }
+  },
+
+  resetAndRecover: async () => {
+    set({ initializing: true, initError: null });
+    try {
+      await verifyDatabaseAvailable();
+      await backupRepo.clearAllLocalData(true);
+      try {
+        localStorage.removeItem(ACTIVE_WORKSPACE_PREF_KEY);
+      } catch {
+        // Ignore storage error
+      }
+      await get().init();
+    } catch (error) {
+      const message =
+        error instanceof Error ? error.message : 'Unable to reset local IndexedDB storage.';
+      set({ initializing: false, initError: message });
+    }
   },
 
   setSection: (section) => set({ activeSection: section, mobileMenuOpen: false }),
@@ -137,8 +184,12 @@ export const useAppStore = create<AppState>((set, get) => ({
       await get().saveEditMode();
     }
     const widgets = await widgetRepo.listByWorkspace(workspaceId);
-    if (typeof localStorage !== 'undefined') {
-      localStorage.setItem(ACTIVE_WORKSPACE_PREF_KEY, workspaceId);
+    try {
+      if (typeof localStorage !== 'undefined') {
+        localStorage.setItem(ACTIVE_WORKSPACE_PREF_KEY, workspaceId);
+      }
+    } catch {
+      // Ignore storage error
     }
     set({ activeWorkspaceId: workspaceId, widgets, isEditingWorkspace: false, editSnapshot: null });
   },
@@ -167,6 +218,10 @@ export const useAppStore = create<AppState>((set, get) => ({
         variant: 'warning',
       });
       return;
+    }
+    if (activeWorkspaceId === id) {
+      // Discard edit mode before switching so saveEditMode never writes back to the deleted workspace
+      set({ isEditingWorkspace: false, editSnapshot: null });
     }
     await workspaceRepo.remove(id);
     const nextList = await workspaceRepo.list();
@@ -294,6 +349,21 @@ export const useAppStore = create<AppState>((set, get) => ({
     const restored = await widgetRepo.restoreDefaultForWorkspace(activeWorkspaceId);
     set({ widgets: restored, isEditingWorkspace: false, editSnapshot: null });
     get().addToast({ title: 'Default layout restored', variant: 'success' });
+  },
+
+  moveWidgetOrder: (id, direction) => {
+    const { widgets } = get();
+    const visible = widgets.filter((w) => !w.hidden);
+    const hidden = widgets.filter((w) => w.hidden);
+    const idx = visible.findIndex((w) => w.id === id);
+    if (idx === -1) return;
+    const targetIdx = direction === 'up' ? idx - 1 : idx + 1;
+    if (targetIdx < 0 || targetIdx >= visible.length) return;
+    const nextVisible = [...visible];
+    const [moved] = nextVisible.splice(idx, 1);
+    nextVisible.splice(targetIdx, 0, moved);
+    const normalized = [...nextVisible, ...hidden].map((item, order) => ({ ...item, order }));
+    set({ widgets: normalized });
   },
 
   updatePreferences: async (patch) => {

@@ -1,7 +1,8 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Plus, Save } from 'lucide-react';
 import { noteRepo } from '@/src/database/repositories';
 import { formatDistanceToNow } from 'date-fns';
+import { EmptyState } from '@/src/components/ui/Primitives';
 import type { NoteItem, WidgetProps } from '@/src/types';
 
 export const QuickNotesWidget: React.FC<WidgetProps> = () => {
@@ -10,59 +11,118 @@ export const QuickNotesWidget: React.FC<WidgetProps> = () => {
   const [title, setTitle] = useState('');
   const [content, setContent] = useState('');
   const [savedLabel, setSavedLabel] = useState('');
+  const [dirty, setDirty] = useState(false);
 
-  const loadNotes = async () => {
-    const list = await noteRepo.list();
-    setNotes(list);
-    if (list.length > 0) {
-      const target = list.find((n) => n.id === activeId) ?? list[0];
-      setActiveId(target.id);
-      setTitle(target.title);
-      setContent(target.content);
-      setSavedLabel(formatDistanceToNow(target.updatedAt, { addSuffix: true }));
+  const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const draftRef = useRef({ id: '', title: '', content: '' });
+  draftRef.current = { id: activeId, title, content };
+
+  const flushSave = async (
+    targetId = draftRef.current.id,
+    nextTitle = draftRef.current.title,
+    nextContent = draftRef.current.content,
+  ) => {
+    if (saveTimerRef.current) {
+      clearTimeout(saveTimerRef.current);
+      saveTimerRef.current = null;
     }
+    if (!targetId) return;
+    const trimmedTitle = nextTitle.trim() || 'Untitled Note';
+    await noteRepo.update(targetId, { title: trimmedTitle, content: nextContent });
+    const now = Date.now();
+    setNotes((prev) =>
+      prev.map((n) =>
+        n.id === targetId ? { ...n, title: trimmedTitle, content: nextContent, updatedAt: now } : n,
+      ),
+    );
+    setDirty(false);
+    setSavedLabel('just now');
   };
 
   useEffect(() => {
-    void loadNotes();
+    let active = true;
+    void noteRepo.list().then((list) => {
+      if (!active) return;
+      setNotes(list);
+      if (list.length > 0) {
+        const first = list[0];
+        setActiveId(first.id);
+        setTitle(first.title);
+        setContent(first.content);
+        setSavedLabel(formatDistanceToNow(first.updatedAt, { addSuffix: true }));
+      }
+    });
+    return () => {
+      active = false;
+      if (saveTimerRef.current) {
+        clearTimeout(saveTimerRef.current);
+      }
+    };
   }, []);
 
-  const handleSelect = (id: string) => {
+  const scheduleSave = (id: string, nextTitle: string, nextContent: string) => {
+    setDirty(true);
+    setSavedLabel('saving...');
+    if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
+    saveTimerRef.current = setTimeout(() => {
+      void flushSave(id, nextTitle, nextContent);
+    }, 450);
+  };
+
+  const handleSelect = async (id: string) => {
+    if (dirty && activeId) {
+      await flushSave(activeId, title, content);
+    }
     const note = notes.find((n) => n.id === id);
     if (!note) return;
     setActiveId(note.id);
     setTitle(note.title);
     setContent(note.content);
+    setDirty(false);
     setSavedLabel(formatDistanceToNow(note.updatedAt, { addSuffix: true }));
   };
 
   const handleCreate = async () => {
+    if (dirty && activeId) {
+      await flushSave(activeId, title, content);
+    }
     const created = await noteRepo.create({
       title: `Scratchpad ${notes.length + 1}`,
       content: '',
     });
-    const list = await noteRepo.list();
-    setNotes(list);
+    setNotes((prev) => [created, ...prev]);
     setActiveId(created.id);
     setTitle(created.title);
     setContent(created.content);
+    setDirty(false);
     setSavedLabel('just now');
   };
 
-  const handleSave = async (nextTitle: string, nextContent: string) => {
-    if (!activeId) return;
-    await noteRepo.update(activeId, { title: nextTitle, content: nextContent });
-    setSavedLabel('saved');
-    const list = await noteRepo.list();
-    setNotes(list);
-  };
+  if (notes.length === 0) {
+    return (
+      <EmptyState
+        title="No notes yet"
+        description="Create your first local scratchpad note."
+        action={
+          <button
+            type="button"
+            onClick={() => void handleCreate()}
+            className="inline-flex h-8 items-center gap-1 rounded-[var(--radius-control)] bg-[var(--accent-primary)] px-3 text-xs font-medium text-white cursor-pointer"
+          >
+            <Plus className="h-3.5 w-3.5" />
+            New Note
+          </button>
+        }
+      />
+    );
+  }
 
   return (
     <div className="flex h-full flex-col gap-2.5">
       <div className="flex items-center justify-between gap-2">
         <select
           value={activeId}
-          onChange={(e) => handleSelect(e.target.value)}
+          onChange={(e) => void handleSelect(e.target.value)}
           aria-label="Select note"
           className="h-7 min-w-0 flex-1 rounded-[var(--radius-control)] border border-[var(--border-default)] bg-[var(--bg-secondary)] px-2 text-xs text-[var(--text-primary)] focus:outline-none"
         >
@@ -83,7 +143,7 @@ export const QuickNotesWidget: React.FC<WidgetProps> = () => {
         </button>
         <button
           type="button"
-          onClick={() => void handleSave(title, content)}
+          onClick={() => void flushSave()}
           title="Save note"
           className="flex h-7 items-center gap-1 rounded-[var(--radius-control)] bg-[var(--accent-primary)]/15 px-2 text-xs font-medium text-[var(--accent-primary)] hover:bg-[var(--accent-primary)]/25 cursor-pointer"
         >
@@ -96,8 +156,12 @@ export const QuickNotesWidget: React.FC<WidgetProps> = () => {
         type="text"
         value={title}
         onChange={(e) => {
-          setTitle(e.target.value);
-          void handleSave(e.target.value, content);
+          const val = e.target.value;
+          setTitle(val);
+          scheduleSave(activeId, val, content);
+        }}
+        onBlur={() => {
+          if (dirty) void flushSave();
         }}
         placeholder="Note title..."
         aria-label="Note title"
@@ -107,8 +171,12 @@ export const QuickNotesWidget: React.FC<WidgetProps> = () => {
       <textarea
         value={content}
         onChange={(e) => {
-          setContent(e.target.value);
-          void handleSave(title, e.target.value);
+          const val = e.target.value;
+          setContent(val);
+          scheduleSave(activeId, title, val);
+        }}
+        onBlur={() => {
+          if (dirty) void flushSave();
         }}
         placeholder="Write notes, architectural thoughts, or commands..."
         aria-label="Quick note content"

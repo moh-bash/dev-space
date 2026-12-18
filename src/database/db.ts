@@ -86,3 +86,12 @@ export class DevSpaceDatabase extends Dexie {
 }
 
 export const db = new DevSpaceDatabase();
+
+export async function verifyDatabaseAvailable(): Promise<void> {
+  if (typeof indexedDB === 'undefined') {
+    throw new Error(
+      'IndexedDB is not available in this browser context. Disable private-browsing storage blocks to persist DevSpace data.',
+    );
+  }
+  await db.open();
+}

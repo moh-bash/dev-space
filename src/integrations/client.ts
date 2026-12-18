@@ -11,22 +11,63 @@ export interface IntegrationResult<T> {
 
 const inFlightRequests = new Map<string, Promise<IntegrationResult<unknown>>>();
 
+export function isAbortError(error: unknown): boolean {
+  return (
+    (error instanceof DOMException && error.name === 'AbortError') ||
+    (error instanceof Error && (error.name === 'AbortError' || error.message === 'Request aborted'))
+  );
+}
+
+function createAbortError(): Error {
+  const err = new Error('Request aborted');
+  err.name = 'AbortError';
+  return err;
+}
+
+function raceWithSignal<T>(promise: Promise<T>, signal?: AbortSignal): Promise<T> {
+  if (!signal) return promise;
+  if (signal.aborted) return Promise.reject(createAbortError());
+  return new Promise<T>((resolve, reject) => {
+    const onAbort = () => reject(createAbortError());
+    signal.addEventListener('abort', onAbort, { once: true });
+    promise.then(
+      (val) => {
+        signal.removeEventListener('abort', onAbort);
+        resolve(val);
+      },
+      (err) => {
+        signal.removeEventListener('abort', onAbort);
+        reject(err);
+      },
+    );
+  });
+}
+
 async function fetchWithRetry(
   url: string,
   headers?: Record<string, string>,
   retries = 2,
+  externalSignal?: AbortSignal,
 ): Promise<Response> {
   let lastError: unknown;
 
   for (let attempt = 0; attempt <= retries; attempt++) {
+    if (externalSignal?.aborted) {
+      throw createAbortError();
+    }
+
     const controller = new AbortController();
+    const onExternalAbort = () => controller.abort();
+    externalSignal?.addEventListener('abort', onExternalAbort, { once: true });
     const timeoutId = setTimeout(() => controller.abort(), 10_000);
+
     try {
       const response = await fetch(url, {
         headers,
         signal: controller.signal,
       });
       clearTimeout(timeoutId);
+      externalSignal?.removeEventListener('abort', onExternalAbort);
 
       if (response.ok) {
         return response;
@@ -40,12 +81,16 @@ async function fetchWithRetry(
       lastError = new Error(`HTTP ${response.status} ${response.statusText}`);
     } catch (err) {
       clearTimeout(timeoutId);
+      externalSignal?.removeEventListener('abort', onExternalAbort);
+      if (externalSignal?.aborted) {
+        throw createAbortError();
+      }
       lastError = err;
     }
 
     if (attempt < retries) {
       const backoffMs = 400 * Math.pow(2, attempt);
-      await new Promise((r) => setTimeout(r, backoffMs));
+      await raceWithSignal(new Promise((r) => setTimeout(r, backoffMs)), externalSignal);
     }
   }
 
@@ -59,8 +104,13 @@ export async function fetchWithCache<T>(options: {
   schema: ZodType<T>;
   headers?: Record<string, string>;
   forceRefresh?: boolean;
+  signal?: AbortSignal;
 }): Promise<IntegrationResult<T>> {
-  const { key, url, ttlMs, schema, headers, forceRefresh = false } = options;
+  const { key, url, ttlMs, schema, headers, forceRefresh = false, signal } = options;
+
+  if (signal?.aborted) {
+    throw createAbortError();
+  }
 
   const cached = await cacheRepo.get<T>(key);
   if (cached && !cached.isStale && !forceRefresh) {
@@ -74,7 +124,7 @@ export async function fetchWithCache<T>(options: {
 
   const existingInFlight = inFlightRequests.get(key);
   if (existingInFlight) {
-    return existingInFlight as Promise<IntegrationResult<T>>;
+    return raceWithSignal(existingInFlight as Promise<IntegrationResult<T>>, signal);
   }
 
   const requestPromise = (async (): Promise<IntegrationResult<T>> => {
@@ -83,7 +133,7 @@ export async function fetchWithCache<T>(options: {
         throw new Error('You are currently offline.');
       }
 
-      const response = await fetchWithRetry(url, headers);
+      const response = await fetchWithRetry(url, headers, 2, signal);
       if (!response.ok) {
         if (response.status === 403 || response.status === 429) {
           throw new Error(`API rate limit reached (${response.status}). Try again shortly.`);
@@ -105,6 +155,9 @@ export async function fetchWithCache<T>(options: {
         isStale: false,
       };
     } catch (error) {
+      if (isAbortError(error)) {
+        throw error;
+      }
       const message = error instanceof Error ? error.message : 'Unable to reach remote API';
       if (cached) {
         return {
@@ -122,5 +175,7 @@ export async function fetchWithCache<T>(options: {
   })();
 
   inFlightRequests.set(key, requestPromise as Promise<IntegrationResult<unknown>>);
-  return requestPromise;
+  // Prevent unhandled rejection if caller aborts via signal before requestPromise settles
+  requestPromise.catch(() => undefined);
+  return raceWithSignal(requestPromise, signal);
 }

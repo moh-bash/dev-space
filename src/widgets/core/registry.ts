@@ -304,3 +304,36 @@ export const WIDGET_REGISTRY: WidgetDefinition<any>[] = [
 export function getWidgetDefinition(widgetId: string): WidgetDefinition | undefined {
   return WIDGET_REGISTRY.find((w) => w.id === widgetId);
 }
+
+/**
+ * Validates and normalizes persisted widget settings against widget defaults
+ * so corrupted JSON or out-of-range values never break a widget.
+ */
+export function sanitizeWidgetSettings(
+  widgetId: string,
+  rawSettings: Record<string, unknown> | undefined,
+): Record<string, unknown> {
+  const def = getWidgetDefinition(widgetId);
+  if (!def) return rawSettings ?? {};
+  const merged: Record<string, unknown> = {
+    ...def.defaultSettings,
+    ...(rawSettings && typeof rawSettings === 'object' ? rawSettings : {}),
+  };
+
+  if (typeof merged.limit === 'number' || (merged.limit !== undefined && !Number.isFinite(Number(merged.limit)))) {
+    const num = Number(merged.limit);
+    merged.limit = Number.isFinite(num) ? Math.min(25, Math.max(1, Math.round(num))) : def.defaultSettings.limit;
+  }
+  if (widgetId === 'pomodoro-timer') {
+    const fm = Number(merged.focusMinutes);
+    const bm = Number(merged.breakMinutes);
+    merged.focusMinutes = Number.isFinite(fm) ? Math.min(90, Math.max(5, Math.round(fm))) : 25;
+    merged.breakMinutes = Number.isFinite(bm) ? Math.min(30, Math.max(1, Math.round(bm))) : 5;
+  }
+  for (const arrayKey of ['repos', 'packages', 'zones', 'completedSteps', 'links']) {
+    if (arrayKey in def.defaultSettings && !Array.isArray(merged[arrayKey])) {
+      merged[arrayKey] = def.defaultSettings[arrayKey];
+    }
+  }
+  return merged;
+}

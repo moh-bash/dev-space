@@ -1,5 +1,7 @@
 import React from 'react';
 import {
+  ArrowDown,
+  ArrowUp,
   Copy,
   EyeOff,
   GripVertical,
@@ -26,6 +28,10 @@ interface WidgetFrameProps {
   onToggleHide: () => void;
   onDuplicate: () => void;
   onResize: (size: WidgetSize) => void;
+  onMoveUp?: () => void;
+  onMoveDown?: () => void;
+  canMoveUp?: boolean;
+  canMoveDown?: boolean;
   dragHandleProps?: React.HTMLAttributes<HTMLButtonElement>;
   children: React.ReactNode;
 }
@@ -48,6 +54,10 @@ export const WidgetFrame: React.FC<WidgetFrameProps> = ({
   onToggleHide,
   onDuplicate,
   onResize,
+  onMoveUp,
+  onMoveDown,
+  canMoveUp = true,
+  canMoveDown = true,
   dragHandleProps,
   children,
 }) => {
@@ -103,6 +113,31 @@ export const WidgetFrame: React.FC<WidgetFrameProps> = ({
             >
               <RefreshCw className="h-3.5 w-3.5" />
             </button>
+          )}
+
+          {isEditing && !instance.locked && onMoveUp && onMoveDown && (
+            <div className="flex items-center">
+              <button
+                type="button"
+                onClick={onMoveUp}
+                disabled={!canMoveUp}
+                title="Move widget earlier"
+                aria-label={`Move ${displayTitle} earlier`}
+                className="rounded p-1 text-[var(--text-muted)] hover:bg-[var(--bg-surface)] hover:text-[var(--text-primary)] disabled:opacity-30 cursor-pointer"
+              >
+                <ArrowUp className="h-3.5 w-3.5" />
+              </button>
+              <button
+                type="button"
+                onClick={onMoveDown}
+                disabled={!canMoveDown}
+                title="Move widget later"
+                aria-label={`Move ${displayTitle} later`}
+                className="rounded p-1 text-[var(--text-muted)] hover:bg-[var(--bg-surface)] hover:text-[var(--text-primary)] disabled:opacity-30 cursor-pointer"
+              >
+                <ArrowDown className="h-3.5 w-3.5" />
+              </button>
+            </div>
           )}
 
           {isEditing && (

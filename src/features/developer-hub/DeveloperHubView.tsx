@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   BookmarkPlus,
   ExternalLink,
@@ -70,8 +70,10 @@ export const DeveloperHubView: React.FC = () => {
 
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const requestSeqRef = useRef(0);
 
   const loadActiveTab = async (force = false) => {
+    const seq = ++requestSeqRef.current;
     setLoading(true);
     setError(null);
     try {
@@ -79,9 +81,11 @@ export const DeveloperHubView: React.FC = () => {
         const ghLang =
           ['React', 'Next.js', 'Vue', 'Node.js'].includes(techFilter) ? 'TypeScript' : techFilter;
         const res = await fetchGitHubTrending(ghLang, 15, force);
+        if (seq !== requestSeqRef.current) return;
         setTrendingRepos(res.data);
       } else if (tab === 'releases') {
         const res = await fetchGitHubReleasesForRepos(RELEASE_REPOS, force);
+        if (seq !== requestSeqRef.current) return;
         setReleases(res.data);
       } else if (tab === 'repos') {
         const ghLang =
@@ -90,31 +94,42 @@ export const DeveloperHubView: React.FC = () => {
           ? `${searchQuery} ${techFilter}`
           : searchQuery;
         const res = await searchGitHubRepositories(q, ghLang, 'stars', 15, force);
+        if (seq !== requestSeqRef.current) return;
         setSearchRepos(res.data);
       } else if (tab === 'hackernews') {
         const res = await fetchHackerNewsStories('top', 20, force);
+        if (seq !== requestSeqRef.current) return;
         setHnStories(res.data);
       } else if (tab === 'devto') {
         const tag = techFilter === 'All' ? 'webdev' : techFilter.toLowerCase().replace('.', '');
         const res = await fetchDevArticles({ tag, perPage: 15 }, force);
+        if (seq !== requestSeqRef.current) return;
         setDevArticles(res.data);
       } else if (tab === 'npm') {
         const q = techFilter !== 'All' && npmQuery === 'react' ? techFilter : npmQuery;
         const res = await searchNpmPackages(q, 15, force);
+        if (seq !== requestSeqRef.current) return;
         setNpmResults(res.data);
       } else if (tab === 'pypi') {
         const res = await fetchPypiPackage(pypiQuery, force);
+        if (seq !== requestSeqRef.current) return;
         setPypiPkg(res.data);
       }
     } catch (err) {
+      if (seq !== requestSeqRef.current) return;
       setError(err instanceof Error ? err.message : 'Unable to load external feed');
     } finally {
-      setLoading(false);
+      if (seq === requestSeqRef.current) {
+        setLoading(false);
+      }
     }
   };
 
   useEffect(() => {
     void loadActiveTab(false);
+    return () => {
+      requestSeqRef.current += 1;
+    };
   }, [tab, techFilter]);
 
   const saveRepo = async (repo: GitHubRepo) => {

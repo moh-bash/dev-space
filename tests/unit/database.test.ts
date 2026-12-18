@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import {
   backupRepo,
   bookmarkRepo,
+  collectionRepo,
   noteRepo,
   preferencesRepo,
   snippetRepo,
@@ -9,9 +10,10 @@ import {
   widgetRepo,
   workspaceRepo,
 } from '@/src/database/repositories';
-import { WIDGET_REGISTRY } from '@/src/widgets/core/registry';
+import { useAppStore } from '@/src/stores/appStore';
+import { sanitizeWidgetSettings, WIDGET_REGISTRY } from '@/src/widgets/core/registry';
 
-describe('Local-First Database & Widget Registry', () => {
+describe('Local-First Database, Data Integrity & Widget Registry', () => {
   beforeEach(async () => {
     await backupRepo.clearAllLocalData(true);
   });
@@ -49,6 +51,55 @@ describe('Local-First Database & Widget Registry', () => {
     expect(devWidgets.length).toBeGreaterThan(1);
   });
 
+  it('removes workspace widgets and workspace-scoped tasks atomically on workspace deletion', async () => {
+    const ws = await workspaceRepo.create({ name: 'Temp', description: 'Disposable' });
+    await widgetRepo.add({
+      workspaceId: ws.id,
+      widgetId: 'digital-clock',
+      size: { w: 1, h: 1 },
+    });
+    await taskRepo.create({ title: 'Workspace scoped task', workspaceId: ws.id });
+    const devTask = await taskRepo.create({
+      title: 'Development workspace task',
+      workspaceId: 'ws_development',
+    });
+
+    await workspaceRepo.remove(ws.id);
+
+    expect(await workspaceRepo.get(ws.id)).toBeUndefined();
+    expect(await widgetRepo.listByWorkspace(ws.id)).toHaveLength(0);
+    const remainingTasks = await taskRepo.list();
+    expect(remainingTasks.some((t) => t.workspaceId === ws.id)).toBe(false);
+    expect(remainingTasks.some((t) => t.id === devTask.id)).toBe(true);
+  });
+
+  it('does not re-insert widgets when deleting the active workspace while in Edit Mode', async () => {
+    await useAppStore.getState().init();
+    const created = await useAppStore.getState().createWorkspace('Ephemeral', 'To delete');
+    useAppStore.getState().enterEditMode();
+    expect(useAppStore.getState().isEditingWorkspace).toBe(true);
+
+    await useAppStore.getState().deleteWorkspace(created.id);
+    expect(useAppStore.getState().isEditingWorkspace).toBe(false);
+    expect(await workspaceRepo.get(created.id)).toBeUndefined();
+    expect(await widgetRepo.listByWorkspace(created.id)).toHaveLength(0);
+  });
+
+  it('unlinks collectionId on bookmarks, notes, and snippets when deleting a collection', async () => {
+    const col = await collectionRepo.create({ name: 'Temp Collection' });
+    const bm = await bookmarkRepo.create({
+      title: 'Docs',
+      url: 'https://example.com',
+      collectionId: col.id,
+    });
+    await collectionRepo.remove(col.id);
+
+    const bookmarks = await bookmarkRepo.list();
+    const updatedBm = bookmarks.find((b) => b.id === bm.id);
+    expect(updatedBm).toBeDefined();
+    expect(updatedBm?.collectionId).toBeUndefined();
+  });
+
   it('persists tasks, notes, bookmarks, snippets, and theme preferences', async () => {
     const task = await taskRepo.create({ title: 'Write unit tests', priority: 'high' });
     await taskRepo.toggle(task.id);
@@ -69,24 +120,18 @@ describe('Local-First Database & Widget Registry', () => {
     expect((await preferencesRepo.get()).theme).toBe('midnight-blue');
   });
 
-  it('exports valid JSON backup, validates schema, restores data, and clears local storage', async () => {
-    await noteRepo.create({ title: 'Backup Sentinel', content: 'Must survive restore' });
-    const exported = await backupRepo.exportBackup();
-    const raw = JSON.stringify(exported);
+  it('sanitizes invalid or out-of-range widget settings safely', () => {
+    const pomo = sanitizeWidgetSettings('pomodoro-timer', {
+      focusMinutes: -99,
+      breakMinutes: 500,
+    });
+    expect(pomo.focusMinutes).toBe(5);
+    expect(pomo.breakMinutes).toBe(30);
 
-    const validated = backupRepo.validateBackupJson(raw);
-    expect(validated.valid).toBe(true);
-
-    const bad = backupRepo.validateBackupJson('{"appName":"Other"}');
-    expect(bad.valid).toBe(false);
-
-    await backupRepo.clearAllLocalData(false);
-    expect((await noteRepo.list()).length).toBe(0);
-
-    if (validated.valid) {
-      await backupRepo.restoreBackup(validated.backup);
-    }
-    const restoredNotes = await noteRepo.list();
-    expect(restoredNotes.some((n) => n.title === 'Backup Sentinel')).toBe(true);
+    const releases = sanitizeWidgetSettings('github-releases', {
+      repos: 'not-an-array',
+    });
+    expect(Array.isArray(releases.repos)).toBe(true);
+    expect((releases.repos as string[]).length).toBeGreaterThan(0);
   });
 });

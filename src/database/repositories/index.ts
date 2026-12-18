@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { db, DB_SCHEMA_VERSION } from '../db';
 import { DEFAULT_DEVELOPMENT_WIDGETS, DEFAULT_PREFERENCES, ensureSeededDatabase } from '../seed';
-import { generateId } from '@/src/lib/security';
+import { generateId, isSafeHttpUrl } from '@/src/lib/security';
 import type {
   BookmarkItem,
   CollectionItem,
@@ -44,8 +44,9 @@ export const workspaceRepo = {
     await db.workspaces.update(id, { ...patch, updatedAt: Date.now() });
   },
   async remove(id: string): Promise<void> {
-    await db.transaction('rw', db.workspaces, db.widgetInstances, async () => {
+    await db.transaction('rw', db.workspaces, db.widgetInstances, db.tasks, async () => {
       await db.widgetInstances.where('workspaceId').equals(id).delete();
+      await db.tasks.where('workspaceId').equals(id).delete();
       await db.workspaces.delete(id);
     });
   },
@@ -256,7 +257,12 @@ export const collectionRepo = {
     return item;
   },
   async remove(id: string): Promise<void> {
-    await db.collections.delete(id);
+    await db.transaction('rw', db.collections, db.bookmarks, db.notes, db.snippets, async () => {
+      await db.bookmarks.where('collectionId').equals(id).modify({ collectionId: undefined });
+      await db.notes.where('collectionId').equals(id).modify({ collectionId: undefined });
+      await db.snippets.where('collectionId').equals(id).modify({ collectionId: undefined });
+      await db.collections.delete(id);
+    });
   },
 };
 
@@ -400,70 +406,246 @@ export const cacheRepo = {
   },
 };
 
+const SafeUrlSchema = z
+  .string()
+  .min(1)
+  .refine((val) => val === '#' || isSafeHttpUrl(val), {
+    message: 'URLs must use http:// or https://',
+  });
+
+const OptionalSafeUrlSchema = z
+  .string()
+  .optional()
+  .refine((val) => val === undefined || val === '' || val === '#' || isSafeHttpUrl(val), {
+    message: 'Optional URLs must use http:// or https://',
+  });
+
+const WorkspaceSchema = z.object({
+  id: z.string().min(1),
+  name: z.string().min(1),
+  description: z.string().default(''),
+  icon: z.string().default('Layers'),
+  layoutMode: z.enum(['grid', 'column', 'section']).default('grid'),
+  createdAt: z.number(),
+  updatedAt: z.number(),
+});
+
+const WidgetInstanceSchema = z.object({
+  id: z.string().min(1),
+  workspaceId: z.string().min(1),
+  widgetId: z.string().min(1),
+  title: z.string().optional(),
+  order: z.number().int().min(0),
+  size: z.object({
+    w: z.union([z.literal(1), z.literal(2)]),
+    h: z.union([z.literal(1), z.literal(2)]),
+  }),
+  hidden: z.boolean().default(false),
+  locked: z.boolean().default(false),
+  settings: z.record(z.string(), z.unknown()).default({}),
+  createdAt: z.number(),
+  updatedAt: z.number(),
+});
+
+const BookmarkSchema = z.object({
+  id: z.string().min(1),
+  title: z.string().min(1),
+  url: SafeUrlSchema,
+  description: z.string().default(''),
+  tags: z.array(z.string()).default([]),
+  collectionId: z.string().optional(),
+  createdAt: z.number(),
+  updatedAt: z.number(),
+});
+
+const NoteSchema = z.object({
+  id: z.string().min(1),
+  title: z.string().min(1),
+  content: z.string().default(''),
+  tags: z.array(z.string()).default([]),
+  collectionId: z.string().optional(),
+  pinned: z.boolean().default(false),
+  createdAt: z.number(),
+  updatedAt: z.number(),
+});
+
+const TaskSchema = z.object({
+  id: z.string().min(1),
+  title: z.string().min(1),
+  completed: z.boolean().default(false),
+  priority: z.enum(['low', 'medium', 'high']).default('medium'),
+  workspaceId: z.string().optional(),
+  createdAt: z.number(),
+  updatedAt: z.number(),
+});
+
+const SnippetSchema = z.object({
+  id: z.string().min(1),
+  title: z.string().min(1),
+  language: z.string().min(1).default('typescript'),
+  code: z.string().default(''),
+  description: z.string().default(''),
+  tags: z.array(z.string()).default([]),
+  collectionId: z.string().optional(),
+  createdAt: z.number(),
+  updatedAt: z.number(),
+});
+
+const CollectionSchema = z.object({
+  id: z.string().min(1),
+  name: z.string().min(1),
+  description: z.string().default(''),
+  color: z.string().default('#3B82F6'),
+  createdAt: z.number(),
+});
+
+const GoalSchema = z.object({
+  id: z.string().min(1),
+  title: z.string().min(1),
+  targetCount: z.number().int().min(1),
+  currentCount: z.number().int().min(0),
+  dateKey: z.string().min(1),
+  completed: z.boolean().default(false),
+  createdAt: z.number(),
+});
+
+const SavedRepositorySchema = z.object({
+  id: z.string().min(1),
+  fullName: z.string().min(1),
+  name: z.string().min(1),
+  owner: z.string().min(1),
+  description: z.string().default(''),
+  htmlUrl: SafeUrlSchema,
+  language: z.string().default('Unknown'),
+  stars: z.number().int().min(0).default(0),
+  forks: z.number().int().min(0).default(0),
+  topics: z.array(z.string()).default([]),
+  savedAt: z.number(),
+});
+
+const SavedPackageSchema = z.object({
+  id: z.string().min(1),
+  ecosystem: z.enum(['npm', 'pypi']),
+  name: z.string().min(1),
+  version: z.string().default('0.0.0'),
+  description: z.string().default(''),
+  homepageUrl: OptionalSafeUrlSchema,
+  repositoryUrl: OptionalSafeUrlSchema,
+  savedAt: z.number(),
+});
+
+const KeyValuePairSchema = z.object({
+  id: z.string().min(1),
+  key: z.string(),
+  value: z.string(),
+  enabled: z.boolean().default(true),
+});
+
+const SavedApiRequestSchema = z.object({
+  id: z.string().min(1),
+  name: z.string().min(1),
+  method: z.enum(['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD']),
+  url: SafeUrlSchema,
+  headers: z.array(KeyValuePairSchema).default([]),
+  params: z.array(KeyValuePairSchema).default([]),
+  body: z.string().default(''),
+  createdAt: z.number(),
+  updatedAt: z.number(),
+});
+
+const UserPreferencesSchema = z.object({
+  id: z.literal('default').default('default'),
+  theme: z.enum(['dark-premium', 'midnight-blue', 'graphite', 'light']).default('dark-premium'),
+  accentColor: z.string().default('#3B82F6'),
+  cardOpacity: z.number().min(0.5).max(1).default(1),
+  borderRadius: z.enum(['sharp', 'medium', 'rounded']).default('medium'),
+  widgetSpacing: z.enum(['compact', 'comfortable', 'spacious']).default('comfortable'),
+  density: z.enum(['compact', 'default']).default('default'),
+  sidebarCollapsed: z.boolean().default(false),
+  defaultLanguageFilter: z.string().default('TypeScript'),
+  weatherCity: z.string().default('San Francisco'),
+  weatherLat: z.number().default(37.7749),
+  weatherLon: z.number().default(-122.4194),
+  showWelcomeBanner: z.boolean().default(true),
+});
+
 const BackupSchema = z.object({
-  schemaVersion: z.number().int().min(1),
-  exportedAt: z.string(),
+  schemaVersion: z.number().int().min(1).max(DB_SCHEMA_VERSION),
+  exportedAt: z.string().min(1),
   appName: z.literal('DevSpace'),
   data: z.object({
-    workspaces: z.array(
-      z.object({
-        id: z.string(),
-        name: z.string(),
-        description: z.string(),
-        icon: z.string(),
-        layoutMode: z.enum(['grid', 'column', 'section']),
-        createdAt: z.number(),
-        updatedAt: z.number(),
-      }),
-    ),
-    widgetInstances: z.array(
-      z.object({
-        id: z.string(),
-        workspaceId: z.string(),
-        widgetId: z.string(),
-        title: z.string().optional(),
-        order: z.number(),
-        size: z.object({
-          w: z.union([z.literal(1), z.literal(2)]),
-          h: z.union([z.literal(1), z.literal(2)]),
-        }),
-        hidden: z.boolean(),
-        locked: z.boolean(),
-        settings: z.record(z.string(), z.unknown()),
-        createdAt: z.number(),
-        updatedAt: z.number(),
-      }),
-    ),
-    bookmarks: z.array(z.any()),
-    notes: z.array(z.any()),
-    tasks: z.array(z.any()),
-    snippets: z.array(z.any()),
-    collections: z.array(z.any()).optional().default([]),
-    goals: z.array(z.any()).optional().default([]),
-    savedRepositories: z.array(z.any()).optional().default([]),
-    savedPackages: z.array(z.any()).optional().default([]),
-    apiRequests: z.array(z.any()).optional().default([]),
-    userPreferences: z
-      .object({
-        id: z.literal('default'),
-        theme: z.enum(['dark-premium', 'midnight-blue', 'graphite', 'light']),
-        accentColor: z.string(),
-        cardOpacity: z.number(),
-        borderRadius: z.enum(['sharp', 'medium', 'rounded']),
-        widgetSpacing: z.enum(['compact', 'comfortable', 'spacious']),
-        density: z.enum(['compact', 'default']),
-        sidebarCollapsed: z.boolean(),
-        defaultLanguageFilter: z.string(),
-        weatherCity: z.string(),
-        weatherLat: z.number(),
-        weatherLon: z.number(),
-        showWelcomeBanner: z.boolean().optional().default(true),
-      })
-      .optional(),
+    workspaces: z.array(WorkspaceSchema).min(1, 'Backup must include at least one workspace'),
+    widgetInstances: z.array(WidgetInstanceSchema),
+    bookmarks: z.array(BookmarkSchema),
+    notes: z.array(NoteSchema),
+    tasks: z.array(TaskSchema),
+    snippets: z.array(SnippetSchema),
+    collections: z.array(CollectionSchema).default([]),
+    goals: z.array(GoalSchema).default([]),
+    savedRepositories: z.array(SavedRepositorySchema).default([]),
+    savedPackages: z.array(SavedPackageSchema).default([]),
+    apiRequests: z.array(SavedApiRequestSchema).default([]),
+    userPreferences: UserPreferencesSchema.optional(),
   }),
 });
 
 export type DevSpaceBackup = z.infer<typeof BackupSchema>;
+
+/**
+ * Migrates older backup payloads (v1 / v2) into the current v3 structure
+ * prior to strict schema validation.
+ */
+export function migrateBackupPayload(raw: unknown): unknown {
+  if (!raw || typeof raw !== 'object') return raw;
+  const candidate = raw as Record<string, unknown>;
+  const version = typeof candidate.schemaVersion === 'number' ? candidate.schemaVersion : 0;
+  if (version < 1 || version > DB_SCHEMA_VERSION) {
+    return raw;
+  }
+
+  const rawData =
+    candidate.data && typeof candidate.data === 'object'
+      ? ({ ...(candidate.data as Record<string, unknown>) })
+      : {};
+
+  const now = Date.now();
+
+  // v1 -> v2: added goals table and optional collections/savedRepositories/savedPackages/apiRequests
+  if (version < 2) {
+    if (!Array.isArray(rawData.goals)) rawData.goals = [];
+    if (!Array.isArray(rawData.collections)) rawData.collections = [];
+    if (!Array.isArray(rawData.savedRepositories)) rawData.savedRepositories = [];
+    if (!Array.isArray(rawData.savedPackages)) rawData.savedPackages = [];
+    if (!Array.isArray(rawData.apiRequests)) rawData.apiRequests = [];
+  }
+
+  // v2 -> v3: workspaces index requires createdAt, preferences support showWelcomeBanner/density
+  if (version < 3) {
+    if (Array.isArray(rawData.workspaces)) {
+      rawData.workspaces = rawData.workspaces.map((ws) => {
+        if (!ws || typeof ws !== 'object') return ws;
+        const w = ws as Record<string, unknown>;
+        const updatedAt = typeof w.updatedAt === 'number' ? w.updatedAt : now;
+        const createdAt = typeof w.createdAt === 'number' ? w.createdAt : updatedAt;
+        return { ...w, createdAt, updatedAt };
+      });
+    }
+    if (rawData.userPreferences && typeof rawData.userPreferences === 'object') {
+      const prefs = rawData.userPreferences as Record<string, unknown>;
+      rawData.userPreferences = {
+        ...DEFAULT_PREFERENCES,
+        ...prefs,
+        id: 'default',
+      };
+    }
+  }
+
+  return {
+    ...candidate,
+    schemaVersion: DB_SCHEMA_VERSION,
+    data: rawData,
+  };
+}
 
 export const backupRepo = {
   async exportBackup(): Promise<DevSpaceBackup> {
@@ -518,12 +700,25 @@ export const backupRepo = {
 
   validateBackupJson(rawText: string): { valid: true; backup: DevSpaceBackup } | { valid: false; error: string } {
     try {
-      const parsedJson = JSON.parse(rawText);
-      const result = BackupSchema.safeParse(parsedJson);
+      const parsedJson: unknown = JSON.parse(rawText);
+      if (parsedJson && typeof parsedJson === 'object') {
+        const sv = (parsedJson as Record<string, unknown>).schemaVersion;
+        if (typeof sv === 'number' && sv > DB_SCHEMA_VERSION) {
+          return {
+            valid: false,
+            error: `Backup schema version ${sv} is newer than supported version ${DB_SCHEMA_VERSION}. Please update DevSpace before restoring.`,
+          };
+        }
+      }
+
+      const migrated = migrateBackupPayload(parsedJson);
+      const result = BackupSchema.safeParse(migrated);
       if (!result.success) {
+        const issue = result.error.issues[0];
+        const path = issue?.path?.length ? ` (${issue.path.join('.')})` : '';
         return {
           valid: false,
-          error: `Backup validation failed: ${result.error.issues[0]?.message ?? 'Invalid schema'}`,
+          error: `Backup validation failed${path}: ${issue?.message ?? 'Invalid schema'}`,
         };
       }
       return { valid: true, backup: result.data };
@@ -533,6 +728,19 @@ export const backupRepo = {
   },
 
   async restoreBackup(backup: DevSpaceBackup): Promise<void> {
+    const validWorkspaceIds = new Set(backup.data.workspaces.map((w) => w.id));
+    const filteredWidgets = backup.data.widgetInstances.filter((wi) =>
+      validWorkspaceIds.has(wi.workspaceId),
+    );
+    const sanitizedTasks = backup.data.tasks.map((t) =>
+      t.workspaceId && !validWorkspaceIds.has(t.workspaceId)
+        ? { ...t, workspaceId: undefined }
+        : t,
+    );
+    const normalizedPrefs: UserPreferences = backup.data.userPreferences ?? {
+      ...DEFAULT_PREFERENCES,
+    };
+
     await db.transaction(
       'rw',
       [
@@ -548,6 +756,7 @@ export const backupRepo = {
         db.savedPackages,
         db.apiRequests,
         db.userPreferences,
+        db.cachedResponses,
       ],
       async () => {
         await Promise.all([
@@ -562,13 +771,15 @@ export const backupRepo = {
           db.savedRepositories.clear(),
           db.savedPackages.clear(),
           db.apiRequests.clear(),
+          db.userPreferences.clear(),
+          db.cachedResponses.clear(),
         ]);
 
         if (backup.data.workspaces.length) await db.workspaces.bulkPut(backup.data.workspaces);
-        if (backup.data.widgetInstances.length) await db.widgetInstances.bulkPut(backup.data.widgetInstances);
+        if (filteredWidgets.length) await db.widgetInstances.bulkPut(filteredWidgets);
         if (backup.data.bookmarks.length) await db.bookmarks.bulkPut(backup.data.bookmarks as BookmarkItem[]);
         if (backup.data.notes.length) await db.notes.bulkPut(backup.data.notes as NoteItem[]);
-        if (backup.data.tasks.length) await db.tasks.bulkPut(backup.data.tasks as TaskItem[]);
+        if (sanitizedTasks.length) await db.tasks.bulkPut(sanitizedTasks as TaskItem[]);
         if (backup.data.snippets.length) await db.snippets.bulkPut(backup.data.snippets as SnippetItem[]);
         if (backup.data.collections.length) await db.collections.bulkPut(backup.data.collections as CollectionItem[]);
         if (backup.data.goals.length) await db.goals.bulkPut(backup.data.goals as GoalItem[]);
@@ -576,9 +787,7 @@ export const backupRepo = {
           await db.savedRepositories.bulkPut(backup.data.savedRepositories as SavedRepository[]);
         if (backup.data.savedPackages.length) await db.savedPackages.bulkPut(backup.data.savedPackages as SavedPackage[]);
         if (backup.data.apiRequests.length) await db.apiRequests.bulkPut(backup.data.apiRequests as SavedApiRequest[]);
-        if (backup.data.userPreferences) {
-          await db.userPreferences.put(backup.data.userPreferences);
-        }
+        await db.userPreferences.put(normalizedPrefs);
       },
     );
   },
