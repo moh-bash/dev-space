@@ -1,16 +1,28 @@
 import { z } from 'zod';
 import { db, DB_SCHEMA_VERSION } from '../db';
-import { DEFAULT_DEVELOPMENT_WIDGETS, DEFAULT_PREFERENCES, ensureSeededDatabase } from '../seed';
+import {
+  createDefaultShortcuts,
+  DEFAULT_DEVELOPMENT_WIDGETS,
+  DEFAULT_HOMEPAGE_SECTIONS,
+  DEFAULT_PREFERENCES,
+  ensureSeededDatabase,
+} from '../seed';
 import { generateId, isSafeHttpUrl } from '@/src/lib/security';
+import { validateSearchUrlTemplate } from '@/src/lib/searchEngines';
+import { validateWallpaperUrl } from '@/src/lib/wallpapers';
 import type {
   BookmarkItem,
   CollectionItem,
+  CustomSearchEngineRecord,
   GoalItem,
   NoteItem,
   SavedApiRequest,
   SavedPackage,
   SavedRepository,
+  ShortcutCategory,
+  ShortcutItem,
   SnippetItem,
+  StoredWallpaperRecord,
   TaskItem,
   UserPreferences,
   WidgetInstance,
@@ -364,10 +376,165 @@ export const apiRequestRepo = {
   },
 };
 
+export const shortcutRepo = {
+  async list(): Promise<ShortcutItem[]> {
+    return db.shortcuts.orderBy('order').toArray();
+  },
+  async create(input: {
+    name: string;
+    url: string;
+    icon?: string;
+    category?: ShortcutCategory;
+    openInNewTab?: boolean;
+    favorite?: boolean;
+  }): Promise<ShortcutItem> {
+    const trimmedUrl = input.url.trim();
+    if (!isSafeHttpUrl(trimmedUrl)) {
+      throw new Error('Shortcut URL must start with http:// or https://');
+    }
+    const existing = await this.list();
+    const maxOrder = existing.reduce((acc, s) => Math.max(acc, s.order), -1);
+    const now = Date.now();
+    const item: ShortcutItem = {
+      id: generateId('sc'),
+      name: input.name.trim(),
+      url: trimmedUrl,
+      icon: input.icon?.trim() || 'globe',
+      category: input.category ?? 'General',
+      order: maxOrder + 1,
+      openInNewTab: input.openInNewTab ?? true,
+      favorite: input.favorite ?? false,
+      createdAt: now,
+      updatedAt: now,
+    };
+    await db.shortcuts.put(item);
+    return item;
+  },
+  async update(id: string, patch: Partial<Omit<ShortcutItem, 'id' | 'createdAt'>>): Promise<void> {
+    if (patch.url !== undefined && !isSafeHttpUrl(patch.url.trim())) {
+      throw new Error('Shortcut URL must start with http:// or https://');
+    }
+    const sanitized = patch.url !== undefined ? { ...patch, url: patch.url.trim() } : patch;
+    await db.shortcuts.update(id, { ...sanitized, updatedAt: Date.now() });
+  },
+  async reorder(ordered: ShortcutItem[]): Promise<ShortcutItem[]> {
+    const now = Date.now();
+    const normalized = ordered.map((item, idx) => ({
+      ...item,
+      order: idx,
+      updatedAt: now,
+    }));
+    await db.transaction('rw', db.shortcuts, async () => {
+      await db.shortcuts.bulkPut(normalized);
+    });
+    return normalized;
+  },
+  async remove(id: string): Promise<void> {
+    await db.shortcuts.delete(id);
+  },
+  async resetDefaults(): Promise<ShortcutItem[]> {
+    const defaults = createDefaultShortcuts();
+    await db.transaction('rw', db.shortcuts, async () => {
+      await db.shortcuts.clear();
+      await db.shortcuts.bulkPut(defaults);
+    });
+    return defaults;
+  },
+};
+
+export const searchEngineRepo = {
+  async list(): Promise<CustomSearchEngineRecord[]> {
+    return db.searchEngines.orderBy('order').toArray();
+  },
+  async create(input: {
+    name: string;
+    shortLabel?: string;
+    urlTemplate: string;
+  }): Promise<CustomSearchEngineRecord> {
+    const validation = validateSearchUrlTemplate(input.urlTemplate);
+    if (!validation.valid) {
+      throw new Error(validation.reason ?? 'Invalid search URL template.');
+    }
+    const existing = await this.list();
+    const maxOrder = existing.reduce((acc, e) => Math.max(acc, e.order), -1);
+    const name = input.name.trim();
+    const record: CustomSearchEngineRecord = {
+      id: generateId('eng'),
+      name,
+      shortLabel: (input.shortLabel?.trim() || name).slice(0, 14),
+      urlTemplate: input.urlTemplate.trim(),
+      order: maxOrder + 1,
+      createdAt: Date.now(),
+    };
+    await db.searchEngines.put(record);
+    return record;
+  },
+  async update(
+    id: string,
+    patch: Partial<Pick<CustomSearchEngineRecord, 'name' | 'shortLabel' | 'urlTemplate'>>,
+  ): Promise<void> {
+    if (patch.urlTemplate !== undefined) {
+      const validation = validateSearchUrlTemplate(patch.urlTemplate);
+      if (!validation.valid) {
+        throw new Error(validation.reason ?? 'Invalid search URL template.');
+      }
+    }
+    await db.searchEngines.update(id, {
+      ...patch,
+      name: patch.name !== undefined ? patch.name.trim() : undefined,
+      shortLabel: patch.shortLabel !== undefined ? patch.shortLabel.trim().slice(0, 14) : undefined,
+      urlTemplate: patch.urlTemplate !== undefined ? patch.urlTemplate.trim() : undefined,
+    });
+  },
+  async remove(id: string): Promise<void> {
+    await db.searchEngines.delete(id);
+  },
+};
+
+export const wallpaperRepo = {
+  async list(): Promise<StoredWallpaperRecord[]> {
+    return db.wallpapers.orderBy('createdAt').reverse().toArray();
+  },
+  async get(id: string): Promise<StoredWallpaperRecord | undefined> {
+    return db.wallpapers.get(id);
+  },
+  async add(input: {
+    name: string;
+    mimeType: string;
+    dataUrl: string;
+    sizeBytes: number;
+  }): Promise<StoredWallpaperRecord> {
+    if (!input.dataUrl.startsWith('data:image/')) {
+      throw new Error('Only image data URLs are allowed for local wallpapers.');
+    }
+    const record: StoredWallpaperRecord = {
+      id: generateId('wp'),
+      name: input.name.trim() || 'Local Wallpaper',
+      mimeType: input.mimeType,
+      dataUrl: input.dataUrl,
+      sizeBytes: input.sizeBytes,
+      createdAt: Date.now(),
+    };
+    await db.wallpapers.put(record);
+    return record;
+  },
+  async remove(id: string): Promise<void> {
+    await db.wallpapers.delete(id);
+  },
+};
+
 export const preferencesRepo = {
   async get(): Promise<UserPreferences> {
     const prefs = await db.userPreferences.get('default');
-    return prefs ?? DEFAULT_PREFERENCES;
+    if (!prefs) return { ...DEFAULT_PREFERENCES, homepageSections: DEFAULT_HOMEPAGE_SECTIONS.map((s) => ({ ...s })) };
+    return {
+      ...DEFAULT_PREFERENCES,
+      ...prefs,
+      homepageSections:
+        Array.isArray(prefs.homepageSections) && prefs.homepageSections.length > 0
+          ? prefs.homepageSections
+          : DEFAULT_HOMEPAGE_SECTIONS.map((s) => ({ ...s })),
+    };
   },
   async update(patch: Partial<Omit<UserPreferences, 'id'>>): Promise<UserPreferences> {
     const current = await this.get();
@@ -553,6 +720,48 @@ const SavedApiRequestSchema = z.object({
   updatedAt: z.number(),
 });
 
+const ShortcutSchema = z.object({
+  id: z.string().min(1),
+  name: z.string().min(1),
+  url: SafeUrlSchema,
+  icon: z.string().default('globe'),
+  category: z
+    .enum(['Code', 'Docs', 'Cloud', 'Design', 'Community', 'AI', 'General'])
+    .default('General'),
+  order: z.number().int().min(0).default(0),
+  openInNewTab: z.boolean().default(true),
+  favorite: z.boolean().default(false),
+  createdAt: z.number(),
+  updatedAt: z.number(),
+});
+
+const CustomSearchEngineSchema = z.object({
+  id: z.string().min(1),
+  name: z.string().min(1),
+  shortLabel: z.string().min(1),
+  urlTemplate: z.string().refine((val) => validateSearchUrlTemplate(val).valid, {
+    message: 'Custom search URL template must use HTTPS and include {query}.',
+  }),
+  order: z.number().int().min(0).default(0),
+  createdAt: z.number(),
+});
+
+const HomepageSectionConfigSchema = z.object({
+  id: z.enum(['hero', 'search', 'quick-access', 'quick-tools', 'widgets']),
+  enabled: z.boolean(),
+});
+
+const StoredWallpaperSchema = z.object({
+  id: z.string().min(1),
+  name: z.string().min(1),
+  mimeType: z.string().min(1),
+  dataUrl: z.string().refine((v) => v.startsWith('data:image/'), {
+    message: 'Wallpaper must be a valid image data URL.',
+  }),
+  sizeBytes: z.number().int().min(0),
+  createdAt: z.number(),
+});
+
 const UserPreferencesSchema = z.object({
   id: z.literal('default').default('default'),
   theme: z.enum(['dark-premium', 'midnight-blue', 'graphite', 'light']).default('dark-premium'),
@@ -567,6 +776,28 @@ const UserPreferencesSchema = z.object({
   weatherLat: z.number().default(37.7749),
   weatherLon: z.number().default(-122.4194),
   showWelcomeBanner: z.boolean().default(true),
+  language: z.enum(['en', 'ar']).optional(),
+  displayName: z.string().optional(),
+  backgroundPreset: z.enum(['aurora', 'horizon', 'grid', 'minimal']).optional(),
+  wallpaperMode: z.enum(['preset', 'remote', 'local']).optional(),
+  wallpaperUrl: z
+    .string()
+    .optional()
+    .refine((v) => !v || validateWallpaperUrl(v).valid, {
+      message: 'Wallpaper URL must use HTTPS.',
+    }),
+  wallpaperId: z.string().optional(),
+  wallpaperBlur: z.number().min(0).max(24).optional(),
+  wallpaperDim: z.number().min(0).max(85).optional(),
+  wallpaperDailyRotate: z.boolean().optional(),
+  wallpaperDailySeed: z.string().optional(),
+  defaultSearchEngineId: z.string().optional(),
+  searchOpenInNewTab: z.boolean().optional(),
+  visibleShortcutsLimit: z.number().int().min(4).max(48).optional(),
+  shortcutOpenInNewTab: z.boolean().optional(),
+  showClockSeconds: z.boolean().optional(),
+  clockFormat24h: z.boolean().optional(),
+  homepageSections: z.array(HomepageSectionConfigSchema).optional(),
 });
 
 const BackupSchema = z.object({
@@ -585,6 +816,9 @@ const BackupSchema = z.object({
     savedRepositories: z.array(SavedRepositorySchema).default([]),
     savedPackages: z.array(SavedPackageSchema).default([]),
     apiRequests: z.array(SavedApiRequestSchema).default([]),
+    shortcuts: z.array(ShortcutSchema).default([]),
+    searchEngines: z.array(CustomSearchEngineSchema).default([]),
+    wallpapers: z.array(StoredWallpaperSchema).default([]),
     userPreferences: UserPreferencesSchema.optional(),
   }),
 });
@@ -640,6 +874,25 @@ export function migrateBackupPayload(raw: unknown): unknown {
     }
   }
 
+  // v3 -> v4: start page shortcuts and custom search engines
+  if (version < 4) {
+    if (!Array.isArray(rawData.shortcuts)) rawData.shortcuts = [];
+    if (!Array.isArray(rawData.searchEngines)) rawData.searchEngines = [];
+    if (rawData.userPreferences && typeof rawData.userPreferences === 'object') {
+      const prefs = rawData.userPreferences as Record<string, unknown>;
+      rawData.userPreferences = {
+        ...DEFAULT_PREFERENCES,
+        ...prefs,
+        id: 'default',
+      };
+    }
+  }
+
+  // v4 -> v5: local wallpapers table and language preference
+  if (version < 5) {
+    if (!Array.isArray(rawData.wallpapers)) rawData.wallpapers = [];
+  }
+
   return {
     ...candidate,
     schemaVersion: DB_SCHEMA_VERSION,
@@ -661,6 +914,9 @@ export const backupRepo = {
       savedRepositories,
       savedPackages,
       apiRequests,
+      shortcuts,
+      searchEngines,
+      wallpapers,
       userPreferences,
     ] = await Promise.all([
       db.workspaces.toArray(),
@@ -674,6 +930,9 @@ export const backupRepo = {
       db.savedRepositories.toArray(),
       db.savedPackages.toArray(),
       db.apiRequests.toArray(),
+      db.shortcuts.orderBy('order').toArray(),
+      db.searchEngines.orderBy('order').toArray(),
+      db.wallpapers.orderBy('createdAt').reverse().toArray(),
       preferencesRepo.get(),
     ]);
 
@@ -693,6 +952,9 @@ export const backupRepo = {
         savedRepositories,
         savedPackages,
         apiRequests,
+        shortcuts,
+        searchEngines,
+        wallpapers,
         userPreferences,
       },
     };
@@ -755,6 +1017,9 @@ export const backupRepo = {
         db.savedRepositories,
         db.savedPackages,
         db.apiRequests,
+        db.shortcuts,
+        db.searchEngines,
+        db.wallpapers,
         db.userPreferences,
         db.cachedResponses,
       ],
@@ -771,6 +1036,9 @@ export const backupRepo = {
           db.savedRepositories.clear(),
           db.savedPackages.clear(),
           db.apiRequests.clear(),
+          db.shortcuts.clear(),
+          db.searchEngines.clear(),
+          db.wallpapers.clear(),
           db.userPreferences.clear(),
           db.cachedResponses.clear(),
         ]);
@@ -787,7 +1055,16 @@ export const backupRepo = {
           await db.savedRepositories.bulkPut(backup.data.savedRepositories as SavedRepository[]);
         if (backup.data.savedPackages.length) await db.savedPackages.bulkPut(backup.data.savedPackages as SavedPackage[]);
         if (backup.data.apiRequests.length) await db.apiRequests.bulkPut(backup.data.apiRequests as SavedApiRequest[]);
-        await db.userPreferences.put(normalizedPrefs);
+        if (backup.data.shortcuts.length) await db.shortcuts.bulkPut(backup.data.shortcuts as ShortcutItem[]);
+        if (backup.data.searchEngines.length)
+          await db.searchEngines.bulkPut(backup.data.searchEngines as CustomSearchEngineRecord[]);
+        if (backup.data.wallpapers.length)
+          await db.wallpapers.bulkPut(backup.data.wallpapers as StoredWallpaperRecord[]);
+        await db.userPreferences.put({
+          ...DEFAULT_PREFERENCES,
+          ...normalizedPrefs,
+          id: 'default',
+        });
       },
     );
   },
@@ -807,6 +1084,9 @@ export const backupRepo = {
         db.savedRepositories,
         db.savedPackages,
         db.apiRequests,
+        db.shortcuts,
+        db.searchEngines,
+        db.wallpapers,
         db.userPreferences,
         db.cachedResponses,
       ],
@@ -823,6 +1103,9 @@ export const backupRepo = {
           db.savedRepositories.clear(),
           db.savedPackages.clear(),
           db.apiRequests.clear(),
+          db.shortcuts.clear(),
+          db.searchEngines.clear(),
+          db.wallpapers.clear(),
           db.userPreferences.clear(),
           db.cachedResponses.clear(),
         ]);

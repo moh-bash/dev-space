@@ -1,5 +1,15 @@
 import React, { useEffect, useState } from 'react';
-import { Download, RotateCcw, Shield, Trash2, Upload } from 'lucide-react';
+import {
+  Check,
+  Chrome,
+  Copy,
+  Download,
+  RotateCcw,
+  Shield,
+  SlidersHorizontal,
+  Trash2,
+  Upload,
+} from 'lucide-react';
 import {
   backupRepo,
   cacheRepo,
@@ -7,13 +17,20 @@ import {
 } from '@/src/database/repositories';
 import { db } from '@/src/database/db';
 import { useAppStore } from '@/src/stores/appStore';
+import { getAllSearchEngines, type CustomSearchEngine } from '@/src/lib/searchEngines';
+import { CustomEnginesModal } from '@/src/components/search/CustomEnginesModal';
+import { WallpaperPicker } from '@/src/components/wallpaper/WallpaperPicker';
+import { downloadChromeManifestJson } from '@/src/lib/chromeExtension';
+import { t } from '@/src/lib/i18n';
 import { Button, ConfirmDialog, Input } from '@/src/components/ui/Primitives';
 import { PWAInstallButton } from '@/src/components/ui/PWAInstallButton';
 import type { ThemeId } from '@/src/types';
 
 type SettingsTab =
-  | 'general'
+  | 'start-page'
+  | 'chrome'
   | 'appearance'
+  | 'general'
   | 'workspace'
   | 'storage'
   | 'backup'
@@ -37,8 +54,20 @@ const ACCENTS = [
 ];
 
 export const SettingsView: React.FC = () => {
-  const { preferences, updatePreferences, init, addToast } = useAppStore();
-  const [tab, setTab] = useState<SettingsTab>('appearance');
+  const {
+    preferences,
+    updatePreferences,
+    setLanguage,
+    init,
+    addToast,
+    customSearchEngines,
+    setCustomizeDrawerOpen,
+  } = useAppStore();
+  const lang = preferences.language ?? 'en';
+  const copy = t(lang);
+  const [tab, setTab] = useState<SettingsTab>('start-page');
+  const [manageEnginesOpen, setManageEnginesOpen] = useState(false);
+  const [copiedUrl, setCopiedUrl] = useState(false);
 
   const [counts, setCounts] = useState({
     workspaces: 0,
@@ -47,6 +76,9 @@ export const SettingsView: React.FC = () => {
     notes: 0,
     tasks: 0,
     snippets: 0,
+    shortcuts: 0,
+    searchEngines: 0,
+    wallpapers: 0,
     cached: 0,
   });
 
@@ -54,17 +86,46 @@ export const SettingsView: React.FC = () => {
   const [importError, setImportError] = useState<string | null>(null);
   const [clearConfirmOpen, setClearConfirmOpen] = useState(false);
 
+  const allSearchEngines = getAllSearchEngines(
+    customSearchEngines.map((e): CustomSearchEngine => ({ ...e, isCustom: true })),
+  );
+
   const loadStorageStats = async () => {
-    const [workspaces, widgets, bookmarks, notes, tasks, snippets, cached] = await Promise.all([
+    const [
+      workspaces,
+      widgets,
+      bookmarks,
+      notes,
+      tasks,
+      snippets,
+      shortcuts,
+      searchEngines,
+      wallpapers,
+      cached,
+    ] = await Promise.all([
       db.workspaces.count(),
       db.widgetInstances.count(),
       db.bookmarks.count(),
       db.notes.count(),
       db.tasks.count(),
       db.snippets.count(),
+      db.shortcuts.count(),
+      db.searchEngines.count(),
+      db.wallpapers.count(),
       cacheRepo.count(),
     ]);
-    setCounts({ workspaces, widgets, bookmarks, notes, tasks, snippets, cached });
+    setCounts({
+      workspaces,
+      widgets,
+      bookmarks,
+      notes,
+      tasks,
+      snippets,
+      shortcuts,
+      searchEngines,
+      wallpapers,
+      cached,
+    });
   };
 
   useEffect(() => {
@@ -133,21 +194,23 @@ export const SettingsView: React.FC = () => {
         <nav className="flex flex-row lg:flex-col gap-1 overflow-x-auto rounded-[var(--radius-card)] border border-[var(--border-default)] bg-[var(--bg-card)] p-2 h-fit">
           {(
             [
-              { id: 'appearance', label: 'Appearance' },
-              { id: 'general', label: 'General & APIs' },
-              { id: 'workspace', label: 'Workspace & Widgets' },
-              { id: 'storage', label: 'Data & Storage' },
-              { id: 'backup', label: 'Backup & Restore' },
-              { id: 'shortcuts', label: 'Keyboard Shortcuts' },
-              { id: 'privacy', label: 'Privacy' },
-              { id: 'about', label: 'About & PWA' },
+              { id: 'start-page', label: lang === 'ar' ? 'صفحة البداية والخلفيات' : 'Start Page & Wallpapers' },
+              { id: 'chrome', label: copy.chromeTabLabel },
+              { id: 'appearance', label: lang === 'ar' ? 'المظهر' : 'Appearance' },
+              { id: 'general', label: lang === 'ar' ? 'عام والواجهات' : 'General & APIs' },
+              { id: 'workspace', label: lang === 'ar' ? 'مساحة العمل' : 'Workspace & Widgets' },
+              { id: 'storage', label: lang === 'ar' ? 'التخزين المحلي' : 'Data & Storage' },
+              { id: 'backup', label: lang === 'ar' ? 'النسخ الاحتياطي' : 'Backup & Restore' },
+              { id: 'shortcuts', label: lang === 'ar' ? 'اختصارات لوحة المفاتيح' : 'Keyboard Shortcuts' },
+              { id: 'privacy', label: lang === 'ar' ? 'الخصوصية' : 'Privacy' },
+              { id: 'about', label: lang === 'ar' ? 'حول و PWA' : 'About & PWA' },
             ] as const
           ).map((item) => (
             <button
               key={item.id}
               type="button"
               onClick={() => setTab(item.id)}
-              className={`rounded-[var(--radius-control)] px-3 py-2 text-left text-xs font-medium whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+              className={`rounded-[var(--radius-control)] px-3 py-2 text-start text-xs font-medium whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
                 tab === item.id
                   ? 'bg-[var(--accent-primary)]/15 text-[var(--accent-primary)]'
                   : 'text-[var(--text-secondary)] hover:bg-[var(--bg-surface)] hover:text-[var(--text-primary)]'
@@ -158,7 +221,231 @@ export const SettingsView: React.FC = () => {
           ))}
         </nav>
 
-        <div className="lg:col-span-3 rounded-[var(--radius-card)] border border-[var(--border-default)] bg-[var(--bg-card)] p-5 space-y-6">
+        <div className="lg:col-span-3 rounded-[var(--radius-card)] border border-[var(--border-default)] bg-[var(--bg-card)]/90 backdrop-blur-md p-5 space-y-6">
+          {tab === 'chrome' && (
+            <div className="space-y-5">
+              <div className="flex items-start gap-3">
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--accent-primary)]/15 text-[var(--accent-primary)]">
+                  <Chrome className="h-5 w-5" />
+                </div>
+                <div>
+                  <h2 className="font-display text-base font-semibold text-[var(--text-primary)]">
+                    {copy.chromeTitle}
+                  </h2>
+                  <p className="mt-1 text-xs leading-relaxed text-[var(--text-secondary)]">
+                    {copy.chromeDesc}
+                  </p>
+                </div>
+              </div>
+
+              <div className="rounded-xl border border-[var(--border-default)] bg-[var(--bg-secondary)] p-4 space-y-3">
+                <h3 className="font-display text-sm font-semibold text-[var(--text-primary)]">
+                  {copy.chromeStep1Title}
+                </h3>
+                <p className="text-xs leading-relaxed text-[var(--text-secondary)]">
+                  {copy.chromeStep1Desc}
+                </p>
+                <div className="flex flex-wrap items-center gap-2">
+                  <Input
+                    readOnly
+                    value={typeof window !== 'undefined' ? window.location.origin : ''}
+                    className="h-8 flex-1 min-w-[200px] font-mono text-xs"
+                  />
+                  <Button
+                    size="sm"
+                    variant="primary"
+                    onClick={() => {
+                      const url = typeof window !== 'undefined' ? window.location.origin : '';
+                      void navigator.clipboard?.writeText(url);
+                      setCopiedUrl(true);
+                      window.setTimeout(() => setCopiedUrl(false), 1800);
+                      addToast({ title: copy.chromeCopied, variant: 'success' });
+                    }}
+                  >
+                    {copiedUrl ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
+                    {copiedUrl ? copy.chromeCopied : copy.chromeCopyUrl}
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    onClick={() => {
+                      void navigator.clipboard?.writeText('chrome://settings/onStartup');
+                      addToast({ title: copy.chromeCopied, description: 'chrome://settings/onStartup', variant: 'info' });
+                    }}
+                  >
+                    {copy.chromeSettingsStartup}
+                  </Button>
+                </div>
+              </div>
+
+              <div className="rounded-xl border border-[var(--border-default)] bg-[var(--bg-secondary)] p-4 space-y-3">
+                <h3 className="font-display text-sm font-semibold text-[var(--text-primary)]">
+                  {copy.chromeStep2Title}
+                </h3>
+                <p className="text-xs leading-relaxed text-[var(--text-secondary)]">
+                  {copy.chromeStep2Desc}
+                </p>
+                <div className="flex flex-wrap items-center gap-2">
+                  <Button
+                    size="sm"
+                    variant="primary"
+                    onClick={() => {
+                      downloadChromeManifestJson();
+                      addToast({
+                        title: lang === 'ar' ? 'تم تحميل manifest.json' : 'manifest.json downloaded',
+                        variant: 'success',
+                      });
+                    }}
+                  >
+                    <Download className="h-3.5 w-3.5" />
+                    {copy.chromeDownloadManifest}
+                  </Button>
+                  <PWAInstallButton />
+                </div>
+              </div>
+            </div>
+          )}
+
+          {tab === 'start-page' && (
+            <div className="space-y-6">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h2 className="font-display text-sm font-semibold text-[var(--text-primary)]">
+                    {lang === 'ar' ? 'صفحة البداية والخلفيات' : 'Start Page & Search'}
+                  </h2>
+                  <p className="mt-0.5 text-xs text-[var(--text-secondary)]">
+                    {copy.customizeDesc}
+                  </p>
+                </div>
+                <Button size="sm" variant="secondary" onClick={() => setCustomizeDrawerOpen(true)}>
+                  <SlidersHorizontal className="h-3.5 w-3.5" />
+                  {copy.customize}
+                </Button>
+              </div>
+
+              {/* Wallpaper Manager (Local Upload + Free Gallery + Presets) */}
+              <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-secondary)]/50 p-4 space-y-3">
+                <h3 className="font-display text-xs font-semibold text-[var(--text-primary)]">
+                  {copy.sectionBackground}
+                </h3>
+                <WallpaperPicker />
+              </div>
+
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <label className="text-xs">
+                  <span className="text-[var(--text-secondary)]">{copy.displayNameLabel}</span>
+                  <Input
+                    value={preferences.displayName ?? ''}
+                    onChange={(e) => void updatePreferences({ displayName: e.target.value })}
+                    placeholder={copy.displayNamePlaceholder}
+                    className="mt-1"
+                  />
+                </label>
+
+                <label className="text-xs">
+                  <span className="text-[var(--text-secondary)]">{copy.sectionLanguage}</span>
+                  <select
+                    value={lang}
+                    onChange={(e) => void setLanguage(e.target.value === 'ar' ? 'ar' : 'en')}
+                    className="mt-1 h-9 w-full rounded-[var(--radius-control)] border border-[var(--border-default)] bg-[var(--bg-secondary)] px-2.5 text-xs text-[var(--text-primary)]"
+                  >
+                    <option value="en">English (LTR)</option>
+                    <option value="ar">العربية (RTL)</option>
+                  </select>
+                </label>
+
+                <label className="text-xs">
+                  <span className="text-[var(--text-secondary)]">{copy.defaultEngineLabel}</span>
+                  <select
+                    value={preferences.defaultSearchEngineId ?? 'google'}
+                    onChange={(e) =>
+                      void updatePreferences({ defaultSearchEngineId: e.target.value })
+                    }
+                    className="mt-1 h-9 w-full rounded-[var(--radius-control)] border border-[var(--border-default)] bg-[var(--bg-secondary)] px-2.5 text-xs text-[var(--text-primary)]"
+                  >
+                    {allSearchEngines.map((engine) => (
+                      <option key={engine.id} value={engine.id}>
+                        {engine.name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+
+                <label className="text-xs">
+                  <span className="text-[var(--text-secondary)]">
+                    {copy.visibleShortcutsLabel(preferences.visibleShortcutsLimit ?? 12)}
+                  </span>
+                  <select
+                    value={preferences.visibleShortcutsLimit ?? 12}
+                    onChange={(e) =>
+                      void updatePreferences({ visibleShortcutsLimit: Number(e.target.value) })
+                    }
+                    className="mt-1 h-9 w-full rounded-[var(--radius-control)] border border-[var(--border-default)] bg-[var(--bg-secondary)] px-2.5 text-xs text-[var(--text-primary)]"
+                  >
+                    {[6, 12, 18, 24, 36].map((n) => (
+                      <option key={n} value={n}>
+                        {n}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              </div>
+
+              <div className="space-y-2 border-t border-[var(--border-subtle)] pt-4 text-xs">
+                <label className="flex items-center justify-between rounded-[var(--radius-control)] border border-[var(--border-subtle)] bg-[var(--bg-secondary)] p-3">
+                  <span className="text-[var(--text-primary)]">{copy.use24hClock}</span>
+                  <input
+                    type="checkbox"
+                    checked={preferences.clockFormat24h ?? false}
+                    onChange={(e) => void updatePreferences({ clockFormat24h: e.target.checked })}
+                  />
+                </label>
+                <label className="flex items-center justify-between rounded-[var(--radius-control)] border border-[var(--border-subtle)] bg-[var(--bg-secondary)] p-3">
+                  <span className="text-[var(--text-primary)]">{copy.showSeconds}</span>
+                  <input
+                    type="checkbox"
+                    checked={preferences.showClockSeconds ?? false}
+                    onChange={(e) =>
+                      void updatePreferences({ showClockSeconds: e.target.checked })
+                    }
+                  />
+                </label>
+                <label className="flex items-center justify-between rounded-[var(--radius-control)] border border-[var(--border-subtle)] bg-[var(--bg-secondary)] p-3">
+                  <span className="text-[var(--text-primary)]">{copy.openSearchNewTab}</span>
+                  <input
+                    type="checkbox"
+                    checked={preferences.searchOpenInNewTab ?? false}
+                    onChange={(e) =>
+                      void updatePreferences({ searchOpenInNewTab: e.target.checked })
+                    }
+                  />
+                </label>
+                <label className="flex items-center justify-between rounded-[var(--radius-control)] border border-[var(--border-subtle)] bg-[var(--bg-secondary)] p-3">
+                  <span className="text-[var(--text-primary)]">Open new shortcuts in a new tab</span>
+                  <input
+                    type="checkbox"
+                    checked={preferences.shortcutOpenInNewTab ?? true}
+                    onChange={(e) =>
+                      void updatePreferences({ shortcutOpenInNewTab: e.target.checked })
+                    }
+                  />
+                </label>
+              </div>
+
+              <div className="flex items-center justify-between rounded-[var(--radius-control)] border border-[var(--border-default)] bg-[var(--bg-secondary)] p-3.5">
+                <div className="text-xs">
+                  <p className="font-medium text-[var(--text-primary)]">Custom Search Engines</p>
+                  <p className="text-[var(--text-muted)]">
+                    {customSearchEngines.length} custom HTTPS engine{customSearchEngines.length === 1 ? '' : 's'} saved
+                  </p>
+                </div>
+                <Button size="sm" variant="primary" onClick={() => setManageEnginesOpen(true)}>
+                  Manage Engines
+                </Button>
+              </div>
+            </div>
+          )}
+
           {tab === 'appearance' && (
             <div className="space-y-6">
               <div>
@@ -316,6 +603,9 @@ export const SettingsView: React.FC = () => {
                 {[
                   { label: 'Workspaces', val: counts.workspaces },
                   { label: 'Widget Instances', val: counts.widgets },
+                  { label: 'Quick Shortcuts', val: counts.shortcuts },
+                  { label: 'Custom Engines', val: counts.searchEngines },
+                  { label: 'Local Wallpapers', val: counts.wallpapers },
                   { label: 'Bookmarks', val: counts.bookmarks },
                   { label: 'Notes', val: counts.notes },
                   { label: 'Tasks', val: counts.tasks },
@@ -406,10 +696,11 @@ export const SettingsView: React.FC = () => {
               </h2>
               <div className="divide-y divide-[var(--border-subtle)] text-xs">
                 {[
+                  { keys: '/', action: 'Focus Start Page Search Bar' },
                   { keys: 'Ctrl / Cmd + K', action: 'Open Global Command Palette' },
-                  { keys: 'Escape', action: 'Close active dialog or command palette' },
+                  { keys: 'Escape', action: 'Clear search or close active dialog' },
                   { keys: 'Arrow Up / Down', action: 'Navigate commands inside Command Palette' },
-                  { keys: 'Enter', action: 'Execute selected command' },
+                  { keys: 'Enter', action: 'Submit search or execute selected command' },
                 ].map((row) => (
                   <div key={row.keys} className="flex items-center justify-between py-2.5">
                     <span className="text-[var(--text-secondary)]">{row.action}</span>
@@ -458,11 +749,13 @@ export const SettingsView: React.FC = () => {
         open={clearConfirmOpen}
         onOpenChange={setClearConfirmOpen}
         title="Clear All Local Data?"
-        description="This permanently erases all local workspaces, notes, tasks, bookmarks, snippets, and preferences, then restores clean starter defaults."
+        description="This permanently erases all local workspaces, notes, tasks, bookmarks, snippets, shortcuts, custom search engines, and preferences, then restores clean starter defaults."
         confirmLabel="Clear & Reset"
         danger
         onConfirm={handleClearAllData}
       />
+
+      <CustomEnginesModal open={manageEnginesOpen} onOpenChange={setManageEnginesOpen} />
     </div>
   );
 };

@@ -1,38 +1,32 @@
 import React from 'react';
+import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
 import {
+  ArrowLeft,
+  ArrowRight,
   Bookmark,
+  Check,
+  ChevronDown,
   Compass,
   Grid,
-  LayoutDashboard,
-  Menu,
-  PanelLeftClose,
-  PanelLeftOpen,
+  Home,
+  Languages,
+  Moon,
   RefreshCw,
   Search,
   Settings,
+  Shuffle,
+  SlidersHorizontal,
+  Sun,
   Terminal,
   Wrench,
-  X,
 } from 'lucide-react';
 import { useRegisterSW } from 'virtual:pwa-register/react';
 import { useAppStore } from '@/src/stores/appStore';
-import { PWAInstallButton } from '@/src/components/ui/PWAInstallButton';
+import { IconResolver } from '@/src/components/ui/IconResolver';
 import { Button } from '@/src/components/ui/Primitives';
+import { WallpaperBackdrop } from './WallpaperBackdrop';
+import { t } from '@/src/lib/i18n';
 import type { AppSection } from '@/src/types';
-
-const NAV_ITEMS: Array<{
-  id: AppSection;
-  label: string;
-  Icon: React.ComponentType<{ className?: string }>;
-}> = [
-  { id: 'my-space', label: 'My Space', Icon: LayoutDashboard },
-  { id: 'developer-hub', label: 'Developer Hub', Icon: Compass },
-  { id: 'tools', label: 'Tools', Icon: Wrench },
-  { id: 'api-explorer', label: 'API Explorer', Icon: Terminal },
-  { id: 'library', label: 'Library', Icon: Bookmark },
-  { id: 'widget-studio', label: 'Widget Studio', Icon: Grid },
-  { id: 'settings', label: 'Settings', Icon: Settings },
-];
 
 export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const {
@@ -40,11 +34,13 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
     setSection,
     preferences,
     updatePreferences,
+    setLanguage,
+    shuffleFreeWallpaper,
     workspaces,
     activeWorkspaceId,
+    switchWorkspace,
     setCommandPaletteOpen,
-    mobileMenuOpen,
-    setMobileMenuOpen,
+    setCustomizeDrawerOpen,
   } = useAppStore();
 
   const {
@@ -52,218 +48,233 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
     updateServiceWorker,
   } = useRegisterSW();
 
-  const collapsed = preferences.sidebarCollapsed;
+  const lang = preferences.language ?? 'en';
+  const copy = t(lang);
+  const isAr = lang === 'ar';
+  const isLight = preferences.theme === 'light';
+  const isStartPage = activeSection === 'my-space';
   const activeWs = workspaces.find((w) => w.id === activeWorkspaceId);
-  const currentNav = NAV_ITEMS.find((n) => n.id === activeSection);
 
-  const renderNavList = (compact: boolean) => (
-    <nav aria-label="Primary navigation" className="flex-1 space-y-1 px-2.5 py-3">
-      {NAV_ITEMS.map(({ id, label, Icon }) => {
-        const active = activeSection === id;
-        return (
-          <button
-            key={id}
-            type="button"
-            title={compact ? label : undefined}
-            aria-current={active ? 'page' : undefined}
-            onClick={() => setSection(id)}
-            className={`flex w-full items-center gap-3 rounded-[var(--radius-control)] px-3 py-2 text-sm font-medium whitespace-nowrap cursor-pointer transition-colors ${
-              active
-                ? 'bg-[var(--accent-primary)]/15 text-[var(--accent-primary)]'
-                : 'text-[var(--text-secondary)] hover:bg-[var(--bg-surface)] hover:text-[var(--text-primary)]'
-            } ${compact ? 'justify-center px-2' : ''}`}
-          >
-            <Icon className="h-4 w-4 shrink-0" />
-            {!compact && <span>{label}</span>}
-          </button>
-        );
-      })}
-    </nav>
-  );
+  const dockItems: Array<{
+    id: AppSection;
+    label: string;
+    Icon: React.ComponentType<{ className?: string }>;
+  }> = [
+    { id: 'my-space', label: copy.navStart, Icon: Home },
+    { id: 'developer-hub', label: copy.navHub, Icon: Compass },
+    { id: 'tools', label: copy.navTools, Icon: Wrench },
+    { id: 'api-explorer', label: copy.navApi, Icon: Terminal },
+    { id: 'library', label: copy.navLibrary, Icon: Bookmark },
+    { id: 'widget-studio', label: copy.navStudio, Icon: Grid },
+  ];
+
+  const handleThemeToggle = () => {
+    void updatePreferences({ theme: isLight ? 'dark-premium' : 'light' });
+  };
+
+  const handleLanguageToggle = () => {
+    void setLanguage(isAr ? 'en' : 'ar');
+  };
+
+  const BackIcon = isAr ? ArrowRight : ArrowLeft;
 
   return (
-    <div className="flex min-h-screen bg-[var(--bg-main)] text-[var(--text-primary)]">
-      {/* Desktop Sidebar */}
-      <aside
-        className={`hidden md:flex shrink-0 flex-col border-r border-[var(--border-subtle)] bg-[var(--bg-secondary)] transition-[width] duration-150 ${
-          collapsed ? 'w-[68px]' : 'w-[240px]'
-        }`}
-      >
-        <div className="flex h-14 items-center justify-between border-b border-[var(--border-subtle)] px-4">
-          {!collapsed && (
+    <div className="relative flex min-h-screen flex-col text-[var(--text-primary)]">
+      {/* Full-bleed Wallpaper / Atmospheric Backdrop */}
+      <WallpaperBackdrop />
+
+      {/* Subtle Floating Corner Controls (NO top navbar bar) */}
+      <div className="pointer-events-none fixed inset-x-0 top-0 z-30 flex items-center justify-between p-3.5 sm:p-4">
+        {/* Top Start: Workspace Pill (on Start Page) or Back to Start (on sub-views) */}
+        <div className="pointer-events-auto flex items-center gap-2">
+          {isStartPage ? (
+            activeWs && (
+              <DropdownMenu.Root>
+                <DropdownMenu.Trigger asChild>
+                  <button
+                    type="button"
+                    aria-label={`${copy.workspaceLabel}: ${activeWs.name}`}
+                    className="ds-glass inline-flex h-9 items-center gap-2 rounded-full px-3 text-xs font-medium text-[var(--text-primary)] opacity-85 hover:opacity-100 cursor-pointer transition-all shadow-sm"
+                  >
+                    <img src="/icon.svg" alt="" className="h-4 w-4 rounded-[4px]" />
+                    <span className="max-w-[110px] truncate">{activeWs.name}</span>
+                    <ChevronDown className="h-3 w-3 opacity-70" />
+                  </button>
+                </DropdownMenu.Trigger>
+                <DropdownMenu.Portal>
+                  <DropdownMenu.Content
+                    align="start"
+                    sideOffset={8}
+                    className="z-50 min-w-[196px] rounded-2xl border border-[var(--border-default)] bg-[var(--bg-surface)]/95 p-1.5 backdrop-blur-xl shadow-2xl"
+                  >
+                    <DropdownMenu.Label className="px-2.5 py-1 text-[11px] font-medium text-[var(--text-muted)]">
+                      {copy.workspacesTitle}
+                    </DropdownMenu.Label>
+                    {workspaces.map((ws) => {
+                      const active = ws.id === activeWorkspaceId;
+                      return (
+                        <DropdownMenu.Item
+                          key={ws.id}
+                          onSelect={() => void switchWorkspace(ws.id)}
+                          className={`flex cursor-pointer items-center justify-between gap-2 rounded-xl px-2.5 py-2 text-xs outline-none ${
+                            active
+                              ? 'bg-[var(--accent-primary)]/15 text-[var(--text-primary)] font-medium'
+                              : 'text-[var(--text-secondary)] hover:bg-[var(--bg-card)] hover:text-[var(--text-primary)]'
+                          }`}
+                        >
+                          <span className="flex items-center gap-2 truncate">
+                            <IconResolver name={ws.icon} className="h-3.5 w-3.5 shrink-0" />
+                            <span className="truncate">{ws.name}</span>
+                          </span>
+                          {active && <Check className="h-3.5 w-3.5 text-[var(--accent-primary)]" />}
+                        </DropdownMenu.Item>
+                      );
+                    })}
+                  </DropdownMenu.Content>
+                </DropdownMenu.Portal>
+              </DropdownMenu.Root>
+            )
+          ) : (
             <button
               type="button"
               onClick={() => setSection('my-space')}
-              className="flex items-center gap-2.5 font-display text-base font-bold tracking-tight text-[var(--text-primary)] whitespace-nowrap shrink-0 cursor-pointer"
+              className="ds-glass inline-flex h-9 items-center gap-2 rounded-full px-3.5 text-xs font-medium text-[var(--text-primary)] hover:opacity-100 cursor-pointer transition-all shadow-sm"
             >
-              <img src="/icon.svg" alt="" className="h-6 w-6 rounded" />
-              <span>DevSpace</span>
+              <BackIcon className="h-3.5 w-3.5" />
+              <span>{copy.backToStart}</span>
             </button>
           )}
-          <button
-            type="button"
-            onClick={() => void updatePreferences({ sidebarCollapsed: !collapsed })}
-            aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-            className={`rounded-[var(--radius-control)] p-1.5 text-[var(--text-muted)] hover:bg-[var(--bg-surface)] hover:text-[var(--text-primary)] cursor-pointer ${
-              collapsed ? 'mx-auto' : ''
-            }`}
-          >
-            {collapsed ? (
-              <PanelLeftOpen className="h-4 w-4" />
-            ) : (
-              <PanelLeftClose className="h-4 w-4" />
-            )}
-          </button>
         </div>
 
-        {renderNavList(collapsed)}
+        {/* Top End: Ultra-minimal Translucent Action Icons */}
+        <div className="pointer-events-auto flex items-center gap-1.5">
+          <button
+            type="button"
+            onClick={() => setCommandPaletteOpen(true)}
+            title={copy.commandPalette}
+            aria-label="Open command palette"
+            className="ds-glass flex h-9 w-9 items-center justify-center rounded-full text-[var(--text-primary)] opacity-80 hover:opacity-100 cursor-pointer transition-all shadow-sm"
+          >
+            <Search className="h-4 w-4" />
+          </button>
 
-        {!collapsed && (
-          <div className="border-t border-[var(--border-subtle)] p-3 text-xs text-[var(--text-muted)]">
-            <p className="truncate font-medium text-[var(--text-secondary)]">
-              Workspace: {activeWs?.name ?? 'Default'}
-            </p>
-            <p className="mt-0.5">Local-first IndexedDB</p>
+          <button
+            type="button"
+            onClick={() => void shuffleFreeWallpaper()}
+            title={copy.shuffleWallpaper}
+            aria-label={copy.shuffleWallpaper}
+            className="ds-glass flex h-9 w-9 items-center justify-center rounded-full text-[var(--text-primary)] opacity-80 hover:opacity-100 cursor-pointer transition-all shadow-sm"
+          >
+            <Shuffle className="h-3.5 w-3.5" />
+          </button>
+
+          <button
+            type="button"
+            onClick={handleLanguageToggle}
+            title={copy.switchLanguage}
+            aria-label={copy.switchLanguage}
+            className="ds-glass flex h-9 min-w-[36px] items-center justify-center gap-1 rounded-full px-2.5 text-xs font-semibold text-[var(--text-primary)] opacity-80 hover:opacity-100 cursor-pointer transition-all shadow-sm"
+          >
+            <Languages className="h-3.5 w-3.5" />
+            <span>{isAr ? 'EN' : 'ع'}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={handleThemeToggle}
+            title={isLight ? copy.switchThemeDark : copy.switchThemeLight}
+            aria-label={isLight ? copy.switchThemeDark : copy.switchThemeLight}
+            className="ds-glass flex h-9 w-9 items-center justify-center rounded-full text-[var(--text-primary)] opacity-80 hover:opacity-100 cursor-pointer transition-all shadow-sm"
+          >
+            {isLight ? <Moon className="h-4 w-4" /> : <Sun className="h-4 w-4" />}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setCustomizeDrawerOpen(true)}
+            title={copy.customize}
+            aria-label="Customize start page"
+            className="ds-glass flex h-9 items-center gap-1.5 rounded-full px-3 text-xs font-medium text-[var(--text-primary)] opacity-90 hover:opacity-100 cursor-pointer transition-all shadow-sm"
+          >
+            <SlidersHorizontal className="h-3.5 w-3.5 text-[var(--accent-primary)]" />
+            <span className="hidden sm:inline">{copy.customize}</span>
+          </button>
+        </div>
+      </div>
+
+      {/* PWA Update Available Toast Bar */}
+      {needRefresh && (
+        <div className="fixed inset-x-0 top-16 z-40 mx-auto flex w-fit max-w-[calc(100%-2rem)] flex-wrap items-center justify-center gap-3 rounded-2xl border border-[var(--accent-primary)]/40 bg-[var(--bg-surface)]/95 px-4 py-2 text-xs backdrop-blur-xl shadow-xl">
+          <span className="text-[var(--text-primary)]">
+            {isAr
+              ? 'يتوفر تحديث جديد لـ DevSpace جاهز للعمل دون إنترنت.'
+              : 'A new version of DevSpace is ready offline.'}
+          </span>
+          <div className="flex items-center gap-2">
+            <Button size="sm" variant="primary" onClick={() => void updateServiceWorker(true)}>
+              <RefreshCw className="h-3 w-3" />
+              {isAr ? 'تحديث الآن' : 'Update Now'}
+            </Button>
+            <Button size="sm" variant="ghost" onClick={() => setNeedRefresh(false)}>
+              {copy.dismiss}
+            </Button>
           </div>
-        )}
-      </aside>
-
-      {/* Mobile Drawer */}
-      {mobileMenuOpen && (
-        <div className="fixed inset-0 z-50 flex md:hidden">
-          <div
-            className="fixed inset-0 bg-black/60"
-            onClick={() => setMobileMenuOpen(false)}
-          />
-          <aside className="relative z-10 flex w-64 flex-col border-r border-[var(--border-default)] bg-[var(--bg-secondary)]">
-            <div className="flex h-14 items-center justify-between border-b border-[var(--border-subtle)] px-4">
-              <div className="flex items-center gap-2 font-display text-base font-bold">
-                <img src="/icon.svg" alt="" className="h-6 w-6 rounded" />
-                <span>DevSpace</span>
-              </div>
-              <button
-                type="button"
-                onClick={() => setMobileMenuOpen(false)}
-                aria-label="Close navigation menu"
-                className="p-1.5 text-[var(--text-muted)]"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-            {renderNavList(false)}
-          </aside>
         </div>
       )}
 
-      {/* Main Content Area */}
-      <div className="flex min-w-0 flex-1 flex-col">
-        {/* Top Bar */}
-        <header className="sticky top-0 z-30 flex h-14 shrink-0 items-center justify-between gap-4 border-b border-[var(--border-subtle)] bg-[var(--bg-main)]/95 px-4 sm:px-6 backdrop-blur-sm">
-          <div className="flex min-w-0 items-center gap-3">
+      {/* Main Content */}
+      <main
+        className={`relative z-10 flex-1 px-4 sm:px-6 pb-24 ${
+          isStartPage ? 'pt-14 sm:pt-16' : 'pt-16 sm:pt-20'
+        }`}
+      >
+        <div className="mx-auto max-w-[1440px] ds-fade-in">{children}</div>
+      </main>
+
+      {/* Bottom Floating Glass Dock (Browser Start Page Dock) */}
+      <nav
+        aria-label="Start page dock"
+        className="fixed bottom-4 left-1/2 z-30 flex -translate-x-1/2 items-center gap-1 rounded-2xl ds-glass p-1.5 shadow-[0_14px_40px_-10px_rgba(0,0,0,0.55)]"
+      >
+        {dockItems.map(({ id, label, Icon }) => {
+          const active = activeSection === id;
+          return (
             <button
+              key={id}
               type="button"
-              onClick={() => setMobileMenuOpen(true)}
-              aria-label="Open navigation menu"
-              className="rounded-[var(--radius-control)] p-1.5 text-[var(--text-secondary)] hover:bg-[var(--bg-surface)] md:hidden cursor-pointer"
+              title={label}
+              aria-label={label}
+              aria-current={active ? 'page' : undefined}
+              onClick={() => setSection(id)}
+              className={`group relative flex h-10 items-center justify-center gap-1.5 rounded-xl px-2.5 sm:px-3 text-xs font-medium cursor-pointer transition-all ${
+                active
+                  ? 'bg-[var(--accent-primary)] text-white shadow-sm'
+                  : 'text-[var(--text-primary)]/80 hover:bg-white/10 hover:text-[var(--text-primary)]'
+              }`}
             >
-              <Menu className="h-5 w-5" />
+              <Icon className="h-4 w-4 shrink-0" />
+              <span className="hidden md:inline whitespace-nowrap">{label}</span>
             </button>
-            <div className="flex items-center gap-2 text-sm whitespace-nowrap truncate">
-              <span className="font-display font-semibold text-[var(--text-secondary)] hidden sm:inline">
-                DevSpace
-              </span>
-              <span className="text-[var(--text-muted)] hidden sm:inline" aria-hidden="true">
-                /
-              </span>
-              <span className="font-display font-semibold text-[var(--text-primary)]">
-                {currentNav?.label ?? 'Workspace'}
-              </span>
-              {activeSection === 'my-space' && activeWs && (
-                <>
-                  <span className="text-[var(--text-muted)] hidden md:inline" aria-hidden="true">
-                    /
-                  </span>
-                  <span className="text-[var(--text-secondary)] hidden md:inline">{activeWs.name}</span>
-                </>
-              )}
-            </div>
-          </div>
+          );
+        })}
 
-          <div className="flex shrink-0 items-center gap-2.5">
-            <button
-              type="button"
-              onClick={() => setCommandPaletteOpen(true)}
-              className="flex h-8 items-center gap-2 rounded-[var(--radius-control)] border border-[var(--border-default)] bg-[var(--bg-secondary)] px-3 text-xs text-[var(--text-secondary)] hover:border-[var(--accent-primary)]/50 hover:text-[var(--text-primary)] cursor-pointer transition-colors"
-            >
-              <Search className="h-3.5 w-3.5" />
-              <span className="hidden sm:inline">Search or jump...</span>
-              <kbd className="hidden sm:inline font-mono text-[10px] text-[var(--text-muted)]">
-                Ctrl+K
-              </kbd>
-            </button>
-            <PWAInstallButton compact />
-          </div>
-        </header>
+        <span className="mx-0.5 h-5 w-px bg-[var(--border-default)]/60" aria-hidden="true" />
 
-        {/* PWA Update Available Banner */}
-        {needRefresh && (
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--accent-primary)]/30 bg-[var(--accent-primary)]/10 px-4 py-2 text-xs">
-            <span className="text-[var(--text-primary)]">
-              A new version of DevSpace is ready offline.
-            </span>
-            <div className="flex items-center gap-2">
-              <Button size="sm" variant="primary" onClick={() => void updateServiceWorker(true)}>
-                <RefreshCw className="h-3 w-3" />
-                Update Now
-              </Button>
-              <Button size="sm" variant="ghost" onClick={() => setNeedRefresh(false)}>
-                Dismiss
-              </Button>
-            </div>
-          </div>
-        )}
-
-        <main className="flex-1 px-4 py-5 sm:px-6 pb-20 md:pb-8">
-          <div className="mx-auto max-w-[1600px]">{children}</div>
-        </main>
-
-        {/* Mobile Bottom Navigation */}
-        <nav
-          aria-label="Mobile quick navigation"
-          className="fixed bottom-0 left-0 right-0 z-30 flex h-14 items-center justify-around border-t border-[var(--border-subtle)] bg-[var(--bg-secondary)]/95 backdrop-blur-sm md:hidden"
+        <button
+          type="button"
+          title={copy.navSettings}
+          aria-label="Settings"
+          aria-current={activeSection === 'settings' ? 'page' : undefined}
+          onClick={() => setSection('settings')}
+          className={`flex h-10 w-10 items-center justify-center rounded-xl cursor-pointer transition-all ${
+            activeSection === 'settings'
+              ? 'bg-[var(--accent-primary)] text-white shadow-sm'
+              : 'text-[var(--text-primary)]/80 hover:bg-white/10 hover:text-[var(--text-primary)]'
+          }`}
         >
-          {NAV_ITEMS.slice(0, 4).map(({ id, label, Icon }) => {
-            const active = activeSection === id;
-            return (
-              <button
-                key={id}
-                type="button"
-                aria-current={active ? 'page' : undefined}
-                onClick={() => setSection(id)}
-                className={`flex min-h-[44px] min-w-[44px] flex-col items-center justify-center gap-0.5 px-2 py-1 text-[10px] font-medium cursor-pointer ${
-                  active ? 'text-[var(--accent-primary)]' : 'text-[var(--text-muted)]'
-                }`}
-              >
-                <Icon className="h-4 w-4" />
-                <span className="truncate max-w-[60px]">{label.split(' ')[0]}</span>
-              </button>
-            );
-          })}
-          <button
-            type="button"
-            onClick={() => setMobileMenuOpen(true)}
-            aria-label="Open more navigation sections"
-            className={`flex min-h-[44px] min-w-[44px] flex-col items-center justify-center gap-0.5 px-2 py-1 text-[10px] font-medium cursor-pointer ${
-              ['library', 'widget-studio', 'settings'].includes(activeSection)
-                ? 'text-[var(--accent-primary)]'
-                : 'text-[var(--text-muted)]'
-            }`}
-          >
-            <Menu className="h-4 w-4" />
-            <span>More</span>
-          </button>
-        </nav>
-      </div>
+          <Settings className="h-4 w-4" />
+        </button>
+      </nav>
     </div>
   );
 };

@@ -5,8 +5,11 @@ import {
   collectionRepo,
   noteRepo,
   preferencesRepo,
+  searchEngineRepo,
+  shortcutRepo,
   snippetRepo,
   taskRepo,
+  wallpaperRepo,
   widgetRepo,
   workspaceRepo,
 } from '@/src/database/repositories';
@@ -133,5 +136,80 @@ describe('Local-First Database, Data Integrity & Widget Registry', () => {
     });
     expect(Array.isArray(releases.repos)).toBe(true);
     expect((releases.repos as string[]).length).toBeGreaterThan(0);
+  });
+
+  it('seeds 12 default developer shortcuts and supports CRUD, reorder, and custom search engines', async () => {
+    const initial = await shortcutRepo.list();
+    expect(initial.length).toBe(12);
+    expect(initial[0].name).toBe('GitHub');
+
+    const added = await shortcutRepo.create({
+      name: 'Linear',
+      url: 'https://linear.app',
+      category: 'Code',
+      favorite: true,
+    });
+    expect((await shortcutRepo.list()).length).toBe(13);
+
+    await expect(
+      shortcutRepo.create({ name: 'Bad', url: 'javascript:alert(1)' }),
+    ).rejects.toThrow();
+
+    await shortcutRepo.update(added.id, { name: 'Linear App' });
+    expect((await shortcutRepo.list()).find((s) => s.id === added.id)?.name).toBe('Linear App');
+
+    const all = await shortcutRepo.list();
+    const swapped = [all[all.length - 1], ...all.slice(0, -1)];
+    await shortcutRepo.reorder(swapped);
+    expect((await shortcutRepo.list())[0].id).toBe(added.id);
+
+    await shortcutRepo.remove(added.id);
+    expect((await shortcutRepo.list()).length).toBe(12);
+
+    const eng = await searchEngineRepo.create({
+      name: 'MDN',
+      urlTemplate: 'https://developer.mozilla.org/en-US/search?q={query}',
+    });
+    expect((await searchEngineRepo.list()).some((e) => e.id === eng.id)).toBe(true);
+    await expect(
+      searchEngineRepo.create({
+        name: 'Insecure',
+        urlTemplate: 'http://example.com/?q={query}',
+      }),
+    ).rejects.toThrow();
+    await searchEngineRepo.remove(eng.id);
+    expect((await searchEngineRepo.list()).length).toBe(0);
+  });
+
+  it('stores local wallpapers in IndexedDB and syncs Arabic RTL language preference to DOM', async () => {
+    const wp = await wallpaperRepo.add({
+      name: 'Studio Night',
+      dataUrl: 'data:image/png;base64,AAAA',
+      mimeType: 'image/png',
+      sizeBytes: 64,
+    });
+    expect((await wallpaperRepo.list()).some((item) => item.id === wp.id)).toBe(true);
+
+    await expect(
+      wallpaperRepo.add({
+        name: 'Bad',
+        dataUrl: 'javascript:alert(1)',
+        mimeType: 'image/png',
+        sizeBytes: 12,
+      }),
+    ).rejects.toThrow();
+
+    await wallpaperRepo.remove(wp.id);
+    expect((await wallpaperRepo.list()).length).toBe(0);
+
+    await useAppStore.getState().init();
+    await useAppStore.getState().setLanguage('ar');
+    expect(document.documentElement.lang).toBe('ar');
+    expect(document.documentElement.dir).toBe('rtl');
+    expect((await preferencesRepo.get()).language).toBe('ar');
+
+    await useAppStore.getState().setLanguage('en');
+    expect(document.documentElement.lang).toBe('en');
+    expect(document.documentElement.dir).toBe('ltr');
   });
 });

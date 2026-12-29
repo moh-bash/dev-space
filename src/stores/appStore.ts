@@ -4,12 +4,22 @@ import { DEFAULT_PREFERENCES, ensureSeededDatabase } from '@/src/database/seed';
 import {
   backupRepo,
   preferencesRepo,
+  searchEngineRepo,
+  shortcutRepo,
+  wallpaperRepo,
   widgetRepo,
   workspaceRepo,
 } from '@/src/database/repositories';
 import { generateId } from '@/src/lib/security';
+import { getDailyWallpaper, getRandomWallpaper } from '@/src/lib/wallpapers';
 import type {
+  AppLanguage,
   AppSection,
+  BackgroundPreset,
+  CustomSearchEngineRecord,
+  ShortcutCategory,
+  ShortcutItem,
+  StoredWallpaperRecord,
   ToastMessage,
   UserPreferences,
   WidgetInstance,
@@ -27,7 +37,11 @@ interface AppState {
   isEditingWorkspace: boolean;
   editSnapshot: WidgetInstance[] | null;
   commandPaletteOpen: boolean;
+  customizeDrawerOpen: boolean;
   mobileMenuOpen: boolean;
+  shortcuts: ShortcutItem[];
+  customSearchEngines: CustomSearchEngineRecord[];
+  localWallpapers: StoredWallpaperRecord[];
   preferences: UserPreferences;
   toasts: ToastMessage[];
   activeToolsTab: string;
@@ -37,6 +51,7 @@ interface AppState {
   setSection: (section: AppSection) => void;
   setActiveToolsTab: (tab: string) => void;
   setCommandPaletteOpen: (open: boolean) => void;
+  setCustomizeDrawerOpen: (open: boolean) => void;
   setMobileMenuOpen: (open: boolean) => void;
 
   switchWorkspace: (workspaceId: string) => Promise<void>;
@@ -56,6 +71,44 @@ interface AppState {
   duplicateWidgetInstance: (id: string) => Promise<void>;
   restoreDefaultWorkspaceLayout: () => Promise<void>;
 
+  addShortcut: (input: {
+    name: string;
+    url: string;
+    icon?: string;
+    category?: ShortcutCategory;
+    openInNewTab?: boolean;
+    favorite?: boolean;
+  }) => Promise<ShortcutItem>;
+  updateShortcut: (id: string, patch: Partial<Omit<ShortcutItem, 'id' | 'createdAt'>>) => Promise<void>;
+  deleteShortcut: (id: string) => Promise<void>;
+  reorderShortcuts: (ordered: ShortcutItem[]) => Promise<void>;
+  resetDefaultShortcuts: () => Promise<void>;
+
+  addCustomSearchEngine: (input: {
+    name: string;
+    shortLabel?: string;
+    urlTemplate: string;
+  }) => Promise<CustomSearchEngineRecord>;
+  updateCustomSearchEngine: (
+    id: string,
+    patch: Partial<Pick<CustomSearchEngineRecord, 'name' | 'shortLabel' | 'urlTemplate'>>,
+  ) => Promise<void>;
+  deleteCustomSearchEngine: (id: string) => Promise<void>;
+  setDefaultSearchEngine: (engineId: string) => Promise<void>;
+
+  addLocalWallpaper: (input: {
+    name: string;
+    mimeType: string;
+    dataUrl: string;
+    sizeBytes: number;
+  }) => Promise<StoredWallpaperRecord>;
+  deleteLocalWallpaper: (id: string) => Promise<void>;
+  applyRemoteWallpaper: (url: string) => Promise<void>;
+  applyLocalWallpaper: (id: string) => Promise<void>;
+  applyPresetBackground: (preset: BackgroundPreset) => Promise<void>;
+  shuffleFreeWallpaper: () => Promise<void>;
+  setLanguage: (language: AppLanguage) => Promise<void>;
+
   moveWidgetOrder: (id: string, direction: 'up' | 'down') => void;
   updatePreferences: (patch: Partial<Omit<UserPreferences, 'id'>>) => Promise<void>;
   addToast: (toast: Omit<ToastMessage, 'id'>) => void;
@@ -67,7 +120,17 @@ const ACTIVE_WORKSPACE_PREF_KEY = 'devspace.activeWorkspaceId';
 export function applyPreferencesToDom(prefs: UserPreferences) {
   if (typeof document === 'undefined') return;
   const root = document.documentElement;
+  const lang = prefs.language === 'ar' ? 'ar' : 'en';
+  root.setAttribute('lang', lang);
+  root.setAttribute('dir', lang === 'ar' ? 'rtl' : 'ltr');
   root.setAttribute('data-theme', prefs.theme);
+  root.setAttribute('data-bg-preset', prefs.backgroundPreset ?? 'aurora');
+
+  const hasPhotoWallpaper =
+    (prefs.wallpaperMode === 'remote' && Boolean(prefs.wallpaperUrl)) ||
+    (prefs.wallpaperMode === 'local' && Boolean(prefs.wallpaperId));
+  root.setAttribute('data-has-wallpaper', hasPhotoWallpaper ? 'true' : 'false');
+
   if (prefs.theme === 'light') {
     root.classList.remove('dark');
   } else {
@@ -105,7 +168,11 @@ export const useAppStore = create<AppState>((set, get) => ({
   isEditingWorkspace: false,
   editSnapshot: null,
   commandPaletteOpen: false,
+  customizeDrawerOpen: false,
   mobileMenuOpen: false,
+  shortcuts: [],
+  customSearchEngines: [],
+  localWallpapers: [],
   preferences: DEFAULT_PREFERENCES,
   toasts: [],
   activeToolsTab: 'json',
@@ -115,10 +182,25 @@ export const useAppStore = create<AppState>((set, get) => ({
     try {
       await verifyDatabaseAvailable();
       await ensureSeededDatabase();
-      const [workspaces, preferences] = await Promise.all([
-        workspaceRepo.list(),
-        preferencesRepo.get(),
-      ]);
+      const [workspaces, rawPrefs, shortcuts, customSearchEngines, localWallpapers] =
+        await Promise.all([
+          workspaceRepo.list(),
+          preferencesRepo.get(),
+          shortcutRepo.list(),
+          searchEngineRepo.list(),
+          wallpaperRepo.list(),
+        ]);
+
+      let preferences = rawPrefs;
+      const todayKey = new Date().toISOString().slice(0, 10);
+      if (preferences.wallpaperDailyRotate && preferences.wallpaperDailySeed !== todayKey) {
+        const daily = getDailyWallpaper(todayKey);
+        preferences = await preferencesRepo.update({
+          wallpaperMode: 'remote',
+          wallpaperUrl: daily.url,
+          wallpaperDailySeed: todayKey,
+        });
+      }
 
       applyPreferencesToDom(preferences);
 
@@ -141,6 +223,9 @@ export const useAppStore = create<AppState>((set, get) => ({
         workspaces,
         activeWorkspaceId,
         widgets,
+        shortcuts,
+        customSearchEngines,
+        localWallpapers,
         preferences,
       });
     } catch (error) {
@@ -177,6 +262,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   setSection: (section) => set({ activeSection: section, mobileMenuOpen: false }),
   setActiveToolsTab: (tab) => set({ activeToolsTab: tab }),
   setCommandPaletteOpen: (open) => set({ commandPaletteOpen: open }),
+  setCustomizeDrawerOpen: (open) => set({ customizeDrawerOpen: open }),
   setMobileMenuOpen: (open) => set({ mobileMenuOpen: open }),
 
   switchWorkspace: async (workspaceId) => {
@@ -364,6 +450,144 @@ export const useAppStore = create<AppState>((set, get) => ({
     nextVisible.splice(targetIdx, 0, moved);
     const normalized = [...nextVisible, ...hidden].map((item, order) => ({ ...item, order }));
     set({ widgets: normalized });
+  },
+
+  addShortcut: async (input) => {
+    const item = await shortcutRepo.create(input);
+    const shortcuts = await shortcutRepo.list();
+    set({ shortcuts });
+    get().addToast({ title: 'Shortcut added', description: item.name, variant: 'success' });
+    return item;
+  },
+
+  updateShortcut: async (id, patch) => {
+    await shortcutRepo.update(id, patch);
+    const shortcuts = await shortcutRepo.list();
+    set({ shortcuts });
+  },
+
+  deleteShortcut: async (id) => {
+    await shortcutRepo.remove(id);
+    const shortcuts = await shortcutRepo.list();
+    set({ shortcuts });
+    get().addToast({ title: 'Shortcut removed', variant: 'info' });
+  },
+
+  reorderShortcuts: async (ordered) => {
+    set({ shortcuts: ordered });
+    const normalized = await shortcutRepo.reorder(ordered);
+    set({ shortcuts: normalized });
+  },
+
+  resetDefaultShortcuts: async () => {
+    const defaults = await shortcutRepo.resetDefaults();
+    set({ shortcuts: defaults });
+    get().addToast({ title: 'Default shortcuts restored', variant: 'success' });
+  },
+
+  addCustomSearchEngine: async (input) => {
+    const record = await searchEngineRepo.create(input);
+    const customSearchEngines = await searchEngineRepo.list();
+    set({ customSearchEngines });
+    get().addToast({ title: 'Search engine added', description: record.name, variant: 'success' });
+    return record;
+  },
+
+  updateCustomSearchEngine: async (id, patch) => {
+    await searchEngineRepo.update(id, patch);
+    const customSearchEngines = await searchEngineRepo.list();
+    set({ customSearchEngines });
+    get().addToast({ title: 'Search engine updated', variant: 'success' });
+  },
+
+  deleteCustomSearchEngine: async (id) => {
+    await searchEngineRepo.remove(id);
+    const customSearchEngines = await searchEngineRepo.list();
+    const { preferences } = get();
+    set({ customSearchEngines });
+    if (preferences.defaultSearchEngineId === id) {
+      await get().updatePreferences({ defaultSearchEngineId: 'google' });
+    }
+    get().addToast({ title: 'Search engine removed', variant: 'info' });
+  },
+
+  setDefaultSearchEngine: async (engineId) => {
+    await get().updatePreferences({ defaultSearchEngineId: engineId });
+  },
+
+  addLocalWallpaper: async (input) => {
+    const record = await wallpaperRepo.add(input);
+    const localWallpapers = await wallpaperRepo.list();
+    set({ localWallpapers });
+    await get().updatePreferences({
+      wallpaperMode: 'local',
+      wallpaperId: record.id,
+      wallpaperDailyRotate: false,
+    });
+    const isAr = get().preferences.language === 'ar';
+    get().addToast({
+      title: isAr ? 'تم حفظ الخلفية محلياً' : 'Wallpaper saved locally',
+      description: record.name,
+      variant: 'success',
+    });
+    return record;
+  },
+
+  deleteLocalWallpaper: async (id) => {
+    await wallpaperRepo.remove(id);
+    const localWallpapers = await wallpaperRepo.list();
+    const { preferences } = get();
+    set({ localWallpapers });
+    if (preferences.wallpaperMode === 'local' && preferences.wallpaperId === id) {
+      await get().updatePreferences({
+        wallpaperMode: 'preset',
+        wallpaperId: '',
+      });
+    }
+  },
+
+  applyRemoteWallpaper: async (url) => {
+    await get().updatePreferences({
+      wallpaperMode: 'remote',
+      wallpaperUrl: url,
+      wallpaperId: '',
+    });
+  },
+
+  applyLocalWallpaper: async (id) => {
+    await get().updatePreferences({
+      wallpaperMode: 'local',
+      wallpaperId: id,
+      wallpaperDailyRotate: false,
+    });
+  },
+
+  applyPresetBackground: async (preset) => {
+    await get().updatePreferences({
+      backgroundPreset: preset,
+      wallpaperMode: 'preset',
+      wallpaperDailyRotate: false,
+    });
+  },
+
+  shuffleFreeWallpaper: async () => {
+    const current = get().preferences.wallpaperUrl;
+    const next = getRandomWallpaper(current);
+    await get().updatePreferences({
+      wallpaperMode: 'remote',
+      wallpaperUrl: next.url,
+      wallpaperId: '',
+    });
+    const isAr = get().preferences.language === 'ar';
+    get().addToast({
+      title: isAr ? `تم تغيير الخلفية: ${next.titleAr}` : `Wallpaper: ${next.titleEn}`,
+      description: `${next.credit} · ${next.source}`,
+      variant: 'info',
+    });
+  },
+
+  setLanguage: async (language) => {
+    await get().updatePreferences({ language });
   },
 
   updatePreferences: async (patch) => {

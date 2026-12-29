@@ -3,12 +3,15 @@ import type {
   BookmarkItem,
   CachedResponse,
   CollectionItem,
+  CustomSearchEngineRecord,
   GoalItem,
   NoteItem,
   SavedApiRequest,
   SavedPackage,
   SavedRepository,
+  ShortcutItem,
   SnippetItem,
+  StoredWallpaperRecord,
   TaskItem,
   UserPreferences,
   WidgetInstance,
@@ -16,7 +19,7 @@ import type {
 } from '@/src/types';
 
 export const DB_NAME = 'devspace-local-db';
-export const DB_SCHEMA_VERSION = 3;
+export const DB_SCHEMA_VERSION = 5;
 
 export class DevSpaceDatabase extends Dexie {
   workspaces!: Table<Workspace, string>;
@@ -32,6 +35,9 @@ export class DevSpaceDatabase extends Dexie {
   userPreferences!: Table<UserPreferences, string>;
   cachedResponses!: Table<CachedResponse, string>;
   goals!: Table<GoalItem, string>;
+  shortcuts!: Table<ShortcutItem, string>;
+  searchEngines!: Table<CustomSearchEngineRecord, string>;
+  wallpapers!: Table<StoredWallpaperRecord, string>;
 
   constructor() {
     super(DB_NAME);
@@ -81,6 +87,43 @@ export class DevSpaceDatabase extends Dexie {
       userPreferences: 'id',
       cachedResponses: 'key, fetchedAt',
       goals: 'id, dateKey, completed, createdAt',
+    });
+
+    this.version(4).stores({
+      workspaces: 'id, name, createdAt, updatedAt',
+      widgetInstances: 'id, workspaceId, widgetId, order',
+      bookmarks: 'id, title, collectionId, updatedAt, *tags',
+      notes: 'id, title, collectionId, pinned, updatedAt, *tags',
+      tasks: 'id, completed, priority, workspaceId, createdAt',
+      snippets: 'id, title, language, collectionId, updatedAt, *tags',
+      collections: 'id, name, createdAt',
+      savedRepositories: 'id, fullName, language, savedAt',
+      savedPackages: 'id, ecosystem, name, savedAt',
+      apiRequests: 'id, name, method, updatedAt',
+      userPreferences: 'id',
+      cachedResponses: 'key, fetchedAt',
+      goals: 'id, dateKey, completed, createdAt',
+      shortcuts: 'id, category, order, favorite, updatedAt',
+      searchEngines: 'id, name, order, createdAt',
+    });
+
+    this.version(5).stores({
+      workspaces: 'id, name, createdAt, updatedAt',
+      widgetInstances: 'id, workspaceId, widgetId, order',
+      bookmarks: 'id, title, collectionId, updatedAt, *tags',
+      notes: 'id, title, collectionId, pinned, updatedAt, *tags',
+      tasks: 'id, completed, priority, workspaceId, createdAt',
+      snippets: 'id, title, language, collectionId, updatedAt, *tags',
+      collections: 'id, name, createdAt',
+      savedRepositories: 'id, fullName, language, savedAt',
+      savedPackages: 'id, ecosystem, name, savedAt',
+      apiRequests: 'id, name, method, updatedAt',
+      userPreferences: 'id',
+      cachedResponses: 'key, fetchedAt',
+      goals: 'id, dateKey, completed, createdAt',
+      shortcuts: 'id, category, order, favorite, updatedAt',
+      searchEngines: 'id, name, order, createdAt',
+      wallpapers: 'id, name, createdAt',
     });
   }
 }

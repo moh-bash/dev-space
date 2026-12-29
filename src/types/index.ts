@@ -189,6 +189,64 @@ export interface SavedApiRequest {
   updatedAt: number;
 }
 
+export type BackgroundPreset = 'aurora' | 'horizon' | 'grid' | 'minimal';
+
+export type AppLanguage = 'en' | 'ar';
+
+export type WallpaperMode = 'preset' | 'remote' | 'local';
+
+export interface StoredWallpaperRecord {
+  id: string;
+  name: string;
+  mimeType: string;
+  dataUrl: string;
+  sizeBytes: number;
+  createdAt: number;
+}
+
+export type HomepageSectionId =
+  | 'hero'
+  | 'search'
+  | 'quick-access'
+  | 'quick-tools'
+  | 'widgets';
+
+export interface HomepageSectionConfig {
+  id: HomepageSectionId;
+  enabled: boolean;
+}
+
+export type ShortcutCategory =
+  | 'Code'
+  | 'Docs'
+  | 'Cloud'
+  | 'Design'
+  | 'Community'
+  | 'AI'
+  | 'General';
+
+export interface ShortcutItem {
+  id: string;
+  name: string;
+  url: string;
+  icon: string;
+  category: ShortcutCategory;
+  order: number;
+  openInNewTab: boolean;
+  favorite: boolean;
+  createdAt: number;
+  updatedAt: number;
+}
+
+export interface CustomSearchEngineRecord {
+  id: string;
+  name: string;
+  shortLabel: string;
+  urlTemplate: string;
+  order: number;
+  createdAt: number;
+}
+
 export interface UserPreferences {
   id: 'default';
   theme: ThemeId;
@@ -203,6 +261,24 @@ export interface UserPreferences {
   weatherLat: number;
   weatherLon: number;
   showWelcomeBanner: boolean;
+  // Start page personalization (optional for backward compatibility with v1-v4 records)
+  language?: AppLanguage;
+  displayName?: string;
+  backgroundPreset?: BackgroundPreset;
+  wallpaperMode?: WallpaperMode;
+  wallpaperUrl?: string;
+  wallpaperId?: string;
+  wallpaperBlur?: number;
+  wallpaperDim?: number;
+  wallpaperDailyRotate?: boolean;
+  wallpaperDailySeed?: string;
+  defaultSearchEngineId?: string;
+  searchOpenInNewTab?: boolean;
+  visibleShortcutsLimit?: number;
+  shortcutOpenInNewTab?: boolean;
+  showClockSeconds?: boolean;
+  clockFormat24h?: boolean;
+  homepageSections?: HomepageSectionConfig[];
 }
 
 export interface CachedResponse {

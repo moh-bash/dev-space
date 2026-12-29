@@ -3,6 +3,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useAppStore } from '@/src/stores/appStore';
 import { AppShell } from '@/src/components/layout/AppShell';
 import { CommandPalette } from '@/src/components/navigation/CommandPalette';
+import { CustomizeDrawer } from '@/src/features/dashboard/CustomizeDrawer';
 import { ToastViewport } from '@/src/components/ui/Primitives';
 import { OfflineIndicator } from '@/src/components/ui/OfflineBanner';
 import { MySpaceView } from '@/src/features/dashboard/MySpaceView';
@@ -97,6 +98,7 @@ export default function App() {
         {activeSection === 'settings' && <SettingsView />}
       </AppShell>
       <CommandPalette />
+      <CustomizeDrawer />
       <ToastViewport />
       <OfflineIndicator />
     </QueryClientProvider>

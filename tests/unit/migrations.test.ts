@@ -4,17 +4,37 @@ import {
   cacheRepo,
   noteRepo,
   preferencesRepo,
+  searchEngineRepo,
+  shortcutRepo,
+  wallpaperRepo,
   workspaceRepo,
 } from '@/src/database/repositories';
 import { DB_SCHEMA_VERSION } from '@/src/database/db';
+
+const SAMPLE_DATA_URL = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
 
 describe('Backup Validation & Versioned Migrations', () => {
   beforeEach(async () => {
     await backupRepo.clearAllLocalData(true);
   });
 
-  it('exports valid JSON backup, validates strict schema, restores data, and clears stale cache', async () => {
+  it('exports valid JSON backup including shortcuts, search engines & local wallpapers, restores data, and clears stale cache', async () => {
     await noteRepo.create({ title: 'Backup Sentinel', content: 'Must survive restore' });
+    await shortcutRepo.create({
+      name: 'Custom Docs',
+      url: 'https://example.com/docs',
+      category: 'Docs',
+    });
+    await searchEngineRepo.create({
+      name: 'Kagi',
+      urlTemplate: 'https://kagi.com/search?q={query}',
+    });
+    await wallpaperRepo.add({
+      name: 'Local Desk',
+      dataUrl: SAMPLE_DATA_URL,
+      mimeType: 'image/png',
+      sizeBytes: 120,
+    });
     await cacheRepo.set('stale:key', { ok: true }, 60_000);
     const exported = await backupRepo.exportBackup();
     const raw = JSON.stringify(exported);
@@ -24,6 +44,9 @@ describe('Backup Validation & Versioned Migrations', () => {
 
     await backupRepo.clearAllLocalData(false);
     expect((await noteRepo.list()).length).toBe(0);
+    expect((await shortcutRepo.list()).length).toBe(0);
+    expect((await searchEngineRepo.list()).length).toBe(0);
+    expect((await wallpaperRepo.list()).length).toBe(0);
 
     await cacheRepo.set('pre-restore:key', { old: true }, 60_000);
     if (validated.valid) {
@@ -31,10 +54,13 @@ describe('Backup Validation & Versioned Migrations', () => {
     }
     const restoredNotes = await noteRepo.list();
     expect(restoredNotes.some((n) => n.title === 'Backup Sentinel')).toBe(true);
+    expect((await shortcutRepo.list()).some((s) => s.name === 'Custom Docs')).toBe(true);
+    expect((await searchEngineRepo.list()).some((e) => e.name === 'Kagi')).toBe(true);
+    expect((await wallpaperRepo.list()).some((w) => w.name === 'Local Desk')).toBe(true);
     expect(await cacheRepo.count()).toBe(0);
   });
 
-  it('migrates v1 backup payloads cleanly to current v3 schema', async () => {
+  it('migrates v1 backup payloads cleanly to current v5 schema', async () => {
     const v1Payload = {
       schemaVersion: 1,
       exportedAt: '2025-01-01T00:00:00.000Z',
@@ -89,15 +115,22 @@ describe('Backup Validation & Versioned Migrations', () => {
     expect(validated.backup.schemaVersion).toBe(DB_SCHEMA_VERSION);
     expect(validated.backup.data.workspaces[0].createdAt).toBe(1700000000000);
     expect(validated.backup.data.userPreferences?.showWelcomeBanner).toBe(true);
+    expect(validated.backup.data.shortcuts).toEqual([]);
+    expect(validated.backup.data.searchEngines).toEqual([]);
+    expect(validated.backup.data.wallpapers).toEqual([]);
 
     await backupRepo.restoreBackup(validated.backup);
     const workspaces = await workspaceRepo.list();
     expect(workspaces).toHaveLength(1);
     expect(workspaces[0].name).toBe('Legacy Workspace');
-    expect((await preferencesRepo.get()).weatherCity).toBe('London');
+    const prefs = await preferencesRepo.get();
+    expect(prefs.weatherCity).toBe('London');
+    expect(prefs.defaultSearchEngineId).toBe('google');
+    expect(prefs.backgroundPreset).toBe('aurora');
+    expect(prefs.language).toBe('en');
   });
 
-  it('rejects unsupported future schema versions and dangerous bookmark URLs', () => {
+  it('rejects unsupported future schema versions and dangerous bookmark or search engine URLs', () => {
     const future = backupRepo.validateBackupJson(
       JSON.stringify({
         schemaVersion: DB_SCHEMA_VERSION + 5,
@@ -144,5 +177,42 @@ describe('Backup Validation & Versioned Migrations', () => {
       }),
     );
     expect(xssBackup.valid).toBe(false);
+
+    const unsafeEngine = backupRepo.validateBackupJson(
+      JSON.stringify({
+        schemaVersion: DB_SCHEMA_VERSION,
+        exportedAt: new Date().toISOString(),
+        appName: 'DevSpace',
+        data: {
+          workspaces: [
+            {
+              id: 'ws_1',
+              name: 'Main',
+              description: '',
+              icon: 'Code2',
+              layoutMode: 'grid',
+              createdAt: 1,
+              updatedAt: 1,
+            },
+          ],
+          widgetInstances: [],
+          bookmarks: [],
+          notes: [],
+          tasks: [],
+          snippets: [],
+          searchEngines: [
+            {
+              id: 'eng_bad',
+              name: 'Bad',
+              shortLabel: 'Bad',
+              urlTemplate: 'http://localhost/search?q={query}',
+              order: 0,
+              createdAt: 1,
+            },
+          ],
+        },
+      }),
+    );
+    expect(unsafeEngine.valid).toBe(false);
   });
 });

@@ -40,7 +40,13 @@ import { WidgetFrame } from '@/src/widgets/core/WidgetFrame';
 import { WidgetErrorBoundary } from '@/src/widgets/core/WidgetErrorBoundary';
 import { Button, ConfirmDialog, EmptyState, Input, Modal } from '@/src/components/ui/Primitives';
 import { IconResolver } from '@/src/components/ui/IconResolver';
-import type { WidgetInstance, WorkspaceLayoutMode } from '@/src/types';
+import { DEFAULT_HOMEPAGE_SECTIONS } from '@/src/database/seed';
+import { StartHero } from './StartHero';
+import { StartSearchBar } from '@/src/components/search/StartSearchBar';
+import { QuickAccessSection } from './QuickAccessSection';
+import { QuickToolsStrip } from './QuickToolsStrip';
+import { t } from '@/src/lib/i18n';
+import type { HomepageSectionId, WidgetInstance, WorkspaceLayoutMode } from '@/src/types';
 
 function SortableWidgetCard({
   instance,
@@ -271,12 +277,23 @@ export const MySpaceView: React.FC = () => {
     );
   };
 
-  return (
-    <div className="space-y-5">
+  const lang = preferences.language ?? 'en';
+  const copy = t(lang);
+
+  const orderedSections =
+    preferences.homepageSections && preferences.homepageSections.length > 0
+      ? preferences.homepageSections
+      : DEFAULT_HOMEPAGE_SECTIONS;
+
+  const renderWidgetsSection = () => (
+    <section
+      aria-label="Developer workspace widgets"
+      className="space-y-4 border-t border-[var(--border-subtle)]/40 pt-8"
+    >
       {/* Workspace control bar */}
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border-subtle)] pb-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2">
-          <div className="flex items-center gap-1 rounded-[var(--radius-control)] border border-[var(--border-default)] bg-[var(--bg-secondary)] p-1">
+          <div className="ds-glass flex items-center gap-1 rounded-xl p-1">
             {workspaces.map((ws) => {
               const active = ws.id === activeWorkspaceId;
               return (
@@ -284,7 +301,7 @@ export const MySpaceView: React.FC = () => {
                   key={ws.id}
                   type="button"
                   onClick={() => void switchWorkspace(ws.id)}
-                  className={`flex items-center gap-1.5 rounded-[calc(var(--radius-control)-2px)] px-3 py-1.5 text-xs font-medium whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+                  className={`flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
                     active
                       ? 'bg-[var(--bg-card)] text-[var(--text-primary)] shadow-sm'
                       : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
@@ -299,7 +316,7 @@ export const MySpaceView: React.FC = () => {
 
           <Button size="sm" variant="ghost" onClick={() => setNewWsModalOpen(true)}>
             <FolderPlus className="h-3.5 w-3.5" />
-            New Workspace
+            {copy.newWorkspace}
           </Button>
           {activeWorkspace && (
             <Button
@@ -331,7 +348,7 @@ export const MySpaceView: React.FC = () => {
           {/* Layout Mode Selector */}
           {activeWorkspace && (
             <div
-              className="hidden sm:flex items-center gap-0.5 rounded-[var(--radius-control)] border border-[var(--border-default)] bg-[var(--bg-secondary)] p-0.5"
+              className="ds-glass hidden sm:flex items-center gap-0.5 rounded-xl p-0.5"
               role="group"
               aria-label="Workspace layout mode"
             >
@@ -347,7 +364,7 @@ export const MySpaceView: React.FC = () => {
                   type="button"
                   title={`${label} layout`}
                   onClick={() => void updateWorkspace(activeWorkspace.id, { layoutMode: id })}
-                  className={`flex items-center gap-1 rounded px-2 py-1 text-xs cursor-pointer transition-colors ${
+                  className={`flex items-center gap-1 rounded-lg px-2 py-1 text-xs cursor-pointer transition-colors ${
                     layoutMode === id
                       ? 'bg-[var(--bg-card)] text-[var(--text-primary)] font-medium'
                       : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
@@ -364,67 +381,59 @@ export const MySpaceView: React.FC = () => {
             <>
               <Button size="sm" variant="secondary" onClick={() => setRefreshSignal((n) => n + 1)}>
                 <RotateCcw className="h-3.5 w-3.5" />
-                Refresh All
+                {copy.refresh}
               </Button>
               <Button size="sm" variant="secondary" onClick={() => setAddModalOpen(true)}>
                 <Plus className="h-3.5 w-3.5" />
-                Add Widget
+                {copy.addWidget}
               </Button>
               <Button size="sm" variant="primary" onClick={enterEditMode}>
                 <Pencil className="h-3.5 w-3.5" />
-                Edit Layout
+                {copy.editLayout}
               </Button>
             </>
           ) : (
             <>
               <Button size="sm" variant="secondary" onClick={() => setAddModalOpen(true)}>
                 <Plus className="h-3.5 w-3.5" />
-                Add Widget
+                {copy.addWidget}
               </Button>
               <Button size="sm" variant="ghost" onClick={() => setResetConfirmOpen(true)}>
                 <RotateCcw className="h-3.5 w-3.5" />
-                Reset Default
+                {copy.resetDefault}
               </Button>
               <Button size="sm" variant="ghost" onClick={cancelEditMode}>
                 <X className="h-3.5 w-3.5" />
-                Cancel
+                {copy.cancel}
               </Button>
               <Button size="sm" variant="primary" onClick={() => void saveEditMode()}>
                 <Check className="h-3.5 w-3.5" />
-                Save Changes
+                {copy.saveChanges}
               </Button>
             </>
           )}
         </div>
       </div>
 
-      {/* First-Run Onboarding Banner */}
+      {/* Subtle First-Run Onboarding Banner */}
       {preferences.showWelcomeBanner && !isEditingWorkspace && (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius-card)] border border-[var(--border-default)] bg-[var(--bg-card)] px-4 py-3 text-xs">
-          <div className="space-y-0.5">
-            <p className="font-display text-sm font-semibold text-[var(--text-primary)]">
-              Welcome to DevSpace — Your Local-First Developer OS
-            </p>
-            <p className="text-[var(--text-secondary)]">
-              Switch between Development, Learning, and Personal workspaces above, press{' '}
-              <kbd className="rounded border border-[var(--border-default)] bg-[var(--bg-secondary)] px-1.5 py-0.5 font-mono text-[11px] text-[var(--text-primary)]">
-                Ctrl+K
-              </kbd>{' '}
-              to jump anywhere, or click Edit Layout to customize widgets. Everything stays in your browser&apos;s IndexedDB.
-            </p>
-          </div>
+        <div className="ds-glass flex flex-wrap items-center justify-between gap-3 rounded-xl px-4 py-2.5 text-xs">
+          <p className="text-[var(--text-secondary)]">
+            <span className="font-semibold text-[var(--text-primary)]">{copy.tipPrefix}</span>{' '}
+            {copy.tipText}
+          </p>
           <Button
             size="sm"
             variant="ghost"
             onClick={() => void updatePreferences({ showWelcomeBanner: false })}
           >
-            Dismiss
+            {copy.dismiss}
           </Button>
         </div>
       )}
 
       {isEditingWorkspace && (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius-control)] border border-[var(--accent-primary)]/40 bg-[var(--accent-primary)]/10 px-4 py-2.5 text-xs text-[var(--text-primary)]">
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--accent-primary)]/40 bg-[var(--accent-primary)]/10 px-4 py-2.5 text-xs text-[var(--text-primary)]">
           <span>
             Edit Mode active — drag widgets by their grip handle to reorder, resize from the widget header, or lock positions.
           </span>
@@ -518,6 +527,24 @@ export const MySpaceView: React.FC = () => {
           </SortableContext>
         </DndContext>
       )}
+    </section>
+  );
+
+  const sectionRenderers: Record<HomepageSectionId, () => React.ReactNode> = {
+    hero: () => <StartHero />,
+    search: () => <StartSearchBar />,
+    'quick-access': () => <QuickAccessSection />,
+    'quick-tools': () => <QuickToolsStrip />,
+    widgets: () => renderWidgetsSection(),
+  };
+
+  return (
+    <div className="space-y-7">
+      {orderedSections
+        .filter((s) => s.enabled)
+        .map((s) => (
+          <React.Fragment key={s.id}>{sectionRenderers[s.id]()}</React.Fragment>
+        ))}
 
       {/* Quick Add Widget Modal */}
       <Modal

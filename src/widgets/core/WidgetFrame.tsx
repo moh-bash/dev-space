@@ -74,10 +74,10 @@ export const WidgetFrame: React.FC<WidgetFrameProps> = ({
   return (
     <section
       aria-label={displayTitle}
-      className={`group relative flex h-full flex-col rounded-[var(--radius-card)] border bg-[var(--bg-card)] transition-colors duration-150 ${
+      className={`ds-glass group relative flex h-full flex-col rounded-[var(--radius-card)] transition-colors duration-150 ${
         isEditing
-          ? 'border-[var(--accent-primary)]/50 ring-1 ring-[var(--accent-primary)]/20'
-          : 'border-[var(--border-default)] hover:border-[var(--border-default)]'
+          ? 'border-[var(--accent-primary)]/60 ring-1 ring-[var(--accent-primary)]/25'
+          : 'hover:border-[var(--accent-primary)]/35'
       }`}
       style={{ opacity: 'var(--card-opacity)' }}
     >

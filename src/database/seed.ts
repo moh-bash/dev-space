@@ -3,14 +3,24 @@ import type {
   BookmarkItem,
   CollectionItem,
   GoalItem,
+  HomepageSectionConfig,
   NoteItem,
   SavedApiRequest,
+  ShortcutItem,
   SnippetItem,
   TaskItem,
   UserPreferences,
   WidgetInstance,
   Workspace,
 } from '@/src/types';
+
+export const DEFAULT_HOMEPAGE_SECTIONS: HomepageSectionConfig[] = [
+  { id: 'hero', enabled: true },
+  { id: 'search', enabled: true },
+  { id: 'quick-access', enabled: true },
+  { id: 'quick-tools', enabled: true },
+  { id: 'widgets', enabled: true },
+];
 
 export const DEFAULT_PREFERENCES: UserPreferences = {
   id: 'default',
@@ -26,7 +36,49 @@ export const DEFAULT_PREFERENCES: UserPreferences = {
   weatherLat: 37.7749,
   weatherLon: -122.4194,
   showWelcomeBanner: true,
+  language: 'en',
+  displayName: '',
+  backgroundPreset: 'aurora',
+  wallpaperMode: 'preset',
+  wallpaperUrl: '',
+  wallpaperId: '',
+  wallpaperBlur: 0,
+  wallpaperDim: 42,
+  wallpaperDailyRotate: false,
+  wallpaperDailySeed: '',
+  defaultSearchEngineId: 'google',
+  searchOpenInNewTab: false,
+  visibleShortcutsLimit: 12,
+  shortcutOpenInNewTab: true,
+  showClockSeconds: false,
+  clockFormat24h: false,
+  homepageSections: DEFAULT_HOMEPAGE_SECTIONS,
 };
+
+export function createDefaultShortcuts(now = Date.now()): ShortcutItem[] {
+  const seed: Array<Pick<ShortcutItem, 'id' | 'name' | 'url' | 'icon' | 'category' | 'favorite'>> = [
+    { id: 'sc_github', name: 'GitHub', url: 'https://github.com', icon: 'github', category: 'Code', favorite: true },
+    { id: 'sc_github_repos', name: 'GitHub Repos', url: 'https://github.com?tab=repositories', icon: 'github-repos', category: 'Code', favorite: true },
+    { id: 'sc_vercel', name: 'Vercel', url: 'https://vercel.com/dashboard', icon: 'vercel', category: 'Cloud', favorite: true },
+    { id: 'sc_npm', name: 'npm', url: 'https://www.npmjs.com', icon: 'npm', category: 'Code', favorite: false },
+    { id: 'sc_stackoverflow', name: 'Stack Overflow', url: 'https://stackoverflow.com', icon: 'stackoverflow', category: 'Community', favorite: false },
+    { id: 'sc_mdn', name: 'MDN', url: 'https://developer.mozilla.org', icon: 'mdn', category: 'Docs', favorite: true },
+    { id: 'sc_react', name: 'React Docs', url: 'https://react.dev', icon: 'react', category: 'Docs', favorite: false },
+    { id: 'sc_nextjs', name: 'Next.js Docs', url: 'https://nextjs.org/docs', icon: 'nextjs', category: 'Docs', favorite: false },
+    { id: 'sc_typescript', name: 'TypeScript', url: 'https://www.typescriptlang.org/docs', icon: 'typescript', category: 'Docs', favorite: false },
+    { id: 'sc_discord', name: 'Discord', url: 'https://discord.com/app', icon: 'discord', category: 'Community', favorite: false },
+    { id: 'sc_figma', name: 'Figma', url: 'https://www.figma.com', icon: 'figma', category: 'Design', favorite: false },
+    { id: 'sc_chatgpt', name: 'ChatGPT', url: 'https://chatgpt.com', icon: 'chatgpt', category: 'AI', favorite: false },
+  ];
+
+  return seed.map((item, idx) => ({
+    ...item,
+    order: idx,
+    openInNewTab: true,
+    createdAt: now,
+    updatedAt: now,
+  }));
+}
 
 export const DEFAULT_DEVELOPMENT_WIDGETS: Array<{
   widgetId: string;
@@ -47,6 +99,12 @@ export async function ensureSeededDatabase(): Promise<void> {
   const existingPrefs = await db.userPreferences.get('default');
   if (!existingPrefs) {
     await db.userPreferences.put(DEFAULT_PREFERENCES);
+  }
+
+  // Seed default developer shortcuts once even when upgrading an existing v1-v3 database
+  const shortcutCount = await db.shortcuts.count();
+  if (shortcutCount === 0) {
+    await db.shortcuts.bulkPut(createDefaultShortcuts());
   }
 
   const workspaceCount = await db.workspaces.count();

@@ -100,6 +100,13 @@
     letter-spacing: 0.005em;
   }
 
+  html[lang="ar"],
+  html[lang="ar"] body {
+    --font-display: "IBM Plex Sans Arabic", "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif;
+    --font-sans: "IBM Plex Sans Arabic", "DM Sans", -apple-system, BlinkMacSystemFont, sans-serif;
+    letter-spacing: 0;
+  }
+
   h1, h2, h3, h4, .font-display {
     font-family: var(--font-display);
     text-wrap: balance;
@@ -118,6 +125,118 @@
 
 .tabular-nums {
   font-variant-numeric: tabular-nums;
+}
+
+/* Atmospheric start page background presets */
+.ds-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background-color: var(--bg-main);
+  overflow: hidden;
+  transition: background 280ms ease;
+}
+
+.ds-wallpaper-img {
+  position: absolute;
+  inset: -24px;
+  width: calc(100% + 48px);
+  height: calc(100% + 48px);
+  object-fit: cover;
+  object-position: center;
+  transform: scale(1.02);
+  transition: opacity 420ms ease, filter 220ms ease;
+}
+
+.ds-wallpaper-scrim {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  transition: background-color 220ms ease;
+}
+
+[data-bg-preset="aurora"] .ds-backdrop {
+  background-image:
+    radial-gradient(65% 48% at 50% -10%, color-mix(in srgb, var(--accent-primary) 18%, transparent), transparent 68%),
+    radial-gradient(45% 40% at 82% 8%, color-mix(in srgb, var(--accent-cyan) 10%, transparent), transparent 65%),
+    radial-gradient(42% 38% at 15% 18%, color-mix(in srgb, var(--accent-secondary) 10%, transparent), transparent 65%);
+}
+
+[data-theme="light"][data-bg-preset="aurora"] .ds-backdrop {
+  background-image:
+    radial-gradient(65% 48% at 50% -8%, color-mix(in srgb, var(--accent-primary) 11%, transparent), transparent 68%),
+    radial-gradient(40% 36% at 82% 10%, color-mix(in srgb, var(--accent-cyan) 8%, transparent), transparent 65%),
+    radial-gradient(38% 34% at 16% 16%, color-mix(in srgb, var(--accent-secondary) 7%, transparent), transparent 65%);
+}
+
+[data-bg-preset="horizon"] .ds-backdrop {
+  background-image:
+    linear-gradient(180deg, color-mix(in srgb, var(--accent-primary) 12%, transparent) 0%, transparent 42%),
+    radial-gradient(85% 32% at 50% 0%, color-mix(in srgb, var(--accent-primary) 15%, transparent), transparent 72%);
+}
+
+[data-theme="light"][data-bg-preset="horizon"] .ds-backdrop {
+  background-image:
+    linear-gradient(180deg, color-mix(in srgb, var(--accent-primary) 8%, transparent) 0%, transparent 38%),
+    radial-gradient(80% 30% at 50% 0%, color-mix(in srgb, var(--accent-primary) 10%, transparent), transparent 70%);
+}
+
+[data-bg-preset="grid"] .ds-backdrop {
+  background-image:
+    radial-gradient(60% 42% at 50% 0%, color-mix(in srgb, var(--accent-primary) 12%, transparent), transparent 72%),
+    linear-gradient(to right, color-mix(in srgb, var(--border-subtle) 50%, transparent) 1px, transparent 1px),
+    linear-gradient(to bottom, color-mix(in srgb, var(--border-subtle) 50%, transparent) 1px, transparent 1px);
+  background-size: 100% 100%, 40px 40px, 40px 40px;
+  background-position: top center, center top, center top;
+}
+
+[data-bg-preset="minimal"] .ds-backdrop {
+  background-image: none;
+}
+
+/* Crisp legibility for hero text when a photo wallpaper is active */
+[data-has-wallpaper="true"] .ds-hero-text {
+  color: #F8FAFC;
+  text-shadow: 0 2px 24px rgba(0, 0, 0, 0.55), 0 1px 4px rgba(0, 0, 0, 0.45);
+}
+
+[data-has-wallpaper="true"] .ds-hero-sub {
+  color: rgba(241, 245, 249, 0.88);
+  text-shadow: 0 1px 12px rgba(0, 0, 0, 0.5);
+}
+
+/* Frosted glass polish for start page controls */
+.ds-glass {
+  background-color: color-mix(in srgb, var(--bg-card) 72%, transparent);
+  backdrop-filter: blur(18px) saturate(135%);
+  -webkit-backdrop-filter: blur(18px) saturate(135%);
+  border: 1px solid color-mix(in srgb, var(--border-default) 65%, transparent);
+}
+
+[data-has-wallpaper="true"] .ds-glass {
+  background-color: rgba(15, 23, 42, 0.46);
+  border-color: rgba(255, 255, 255, 0.14);
+}
+
+[data-theme="light"][data-has-wallpaper="true"] .ds-glass {
+  background-color: rgba(255, 255, 255, 0.68);
+  border-color: rgba(15, 23, 42, 0.12);
+}
+
+@keyframes ds-fade-in-up {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.ds-fade-in {
+  animation: ds-fade-in-up 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 /* Subtle custom scrollbars matching Dark Premium aesthetic */
