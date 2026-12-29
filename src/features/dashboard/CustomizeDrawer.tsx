@@ -4,7 +4,6 @@ import * as Switch from '@radix-ui/react-switch';
 import {
   ArrowDown,
   ArrowUp,
-  Chrome,
   RotateCcw,
   Settings2,
   X,
@@ -15,6 +14,7 @@ import { getAllSearchEngines, type CustomSearchEngine } from '@/src/lib/searchEn
 import { CustomEnginesModal } from '@/src/components/search/CustomEnginesModal';
 import { WallpaperPicker } from '@/src/components/wallpaper/WallpaperPicker';
 import { Button, Input } from '@/src/components/ui/Primitives';
+import { UI_STYLE_OPTIONS } from '@/src/lib/uiStyles';
 import { t } from '@/src/lib/i18n';
 import type { HomepageSectionConfig, HomepageSectionId, ThemeId } from '@/src/types';
 
@@ -66,7 +66,6 @@ function ToggleRow({
 export const CustomizeDrawer: React.FC = () => {
   const open = useAppStore((s) => s.customizeDrawerOpen);
   const setOpen = useAppStore((s) => s.setCustomizeDrawerOpen);
-  const setSection = useAppStore((s) => s.setSection);
   const preferences = useAppStore((s) => s.preferences);
   const updatePreferences = useAppStore((s) => s.updatePreferences);
   const setLanguage = useAppStore((s) => s.setLanguage);
@@ -255,6 +254,31 @@ export const CustomizeDrawer: React.FC = () => {
                     />
                   ))}
                 </div>
+                <div className="space-y-2 pt-2">
+                  <div className="flex items-center justify-between text-[11px] text-[var(--text-muted)]">
+                    <span>{copy.uiSurfaceTitle}</span>
+                    <span className="font-mono uppercase">{preferences.uiStyle ?? 'glass'}</span>
+                  </div>
+                  <div className="grid grid-cols-4 gap-1.5">
+                    {UI_STYLE_OPTIONS.map((style) => {
+                      const active = (preferences.uiStyle ?? 'glass') === style.id;
+                      return (
+                        <button
+                          key={style.id}
+                          type="button"
+                          onClick={() => void updatePreferences({ uiStyle: style.id })}
+                          className={`rounded-lg border px-1.5 py-1.5 text-[10px] font-medium cursor-pointer transition-colors ${
+                            active
+                              ? 'border-[var(--accent-primary)] bg-[var(--accent-primary)]/15 text-[var(--text-primary)]'
+                              : 'border-[var(--border-subtle)] bg-[var(--bg-secondary)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                          }`}
+                        >
+                          {isAr ? style.nameAr : style.nameEn}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
               </div>
 
               {/* Search Defaults */}
@@ -400,22 +424,6 @@ export const CustomizeDrawer: React.FC = () => {
                     );
                   })}
                 </div>
-              </div>
-
-              {/* Chrome Start Page Shortcut */}
-              <div className="border-t border-[var(--border-subtle)] pt-4">
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  className="w-full"
-                  onClick={() => {
-                    setOpen(false);
-                    setSection('settings');
-                  }}
-                >
-                  <Chrome className="h-3.5 w-3.5 text-[var(--accent-primary)]" />
-                  {copy.chromeTitle}
-                </Button>
               </div>
             </div>
           </DialogPrimitive.Content>

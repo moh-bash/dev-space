@@ -1,17 +1,26 @@
 import React, { useEffect, useState } from 'react';
 import {
+  Archive,
   Check,
   Chrome,
   Copy,
+  Database,
   Download,
+  Info,
+  Keyboard,
   Languages,
+  LayoutGrid,
   Moon,
+  MoonStar,
+  Palette,
   RotateCcw,
   Shield,
   SlidersHorizontal,
+  Sparkles,
   Sun,
   Trash2,
   Upload,
+  User,
 } from 'lucide-react';
 import {
   backupRepo,
@@ -30,10 +39,11 @@ import {
   downloadChromeRedirectHtml,
   downloadChromeRedirectManifestJson,
 } from '@/src/lib/chromeExtension';
+import { UI_STYLE_OPTIONS } from '@/src/lib/uiStyles';
 import { t } from '@/src/lib/i18n';
 import { Button, ConfirmDialog, Input } from '@/src/components/ui/Primitives';
 import { PWAInstallButton } from '@/src/components/ui/PWAInstallButton';
-import type { ThemeId } from '@/src/types';
+import type { ThemeId, UiFontScale } from '@/src/types';
 
 type SettingsTab =
   | 'start-page'
@@ -48,19 +58,22 @@ type SettingsTab =
   | 'privacy'
   | 'about';
 
-const THEMES: Array<{ id: ThemeId; name: string; preview: string }> = [
-  { id: 'dark-premium', name: 'Dark Premium', preview: '#080B12' },
-  { id: 'midnight-blue', name: 'Midnight Blue', preview: '#060913' },
-  { id: 'graphite', name: 'Graphite', preview: '#0C0D10' },
-  { id: 'light', name: 'Light', preview: '#F8FAFC' },
+const THEMES: Array<{ id: ThemeId; nameEn: string; nameAr: string; preview: string; accentBar: string }> = [
+  { id: 'dark-premium', nameEn: 'Dark Premium', nameAr: 'داكن فاخر', preview: '#080B12', accentBar: '#151F30' },
+  { id: 'midnight-blue', nameEn: 'Midnight Blue', nameAr: 'أزرق ليلي', preview: '#060913', accentBar: '#131E36' },
+  { id: 'graphite', nameEn: 'Graphite', nameAr: 'جرافيت', preview: '#0C0D10', accentBar: '#1D2028' },
+  { id: 'light', nameEn: 'Light', nameAr: 'فاتح', preview: '#F8FAFC', accentBar: '#E2E8F0' },
 ];
 
 const ACCENTS = [
   { name: 'Blue', value: '#3B82F6' },
   { name: 'Cyan', value: '#06B6D4' },
   { name: 'Violet', value: '#8B5CF6' },
+  { name: 'Rose', value: '#F43F5E' },
   { name: 'Emerald', value: '#10B981' },
   { name: 'Amber', value: '#F59E0B' },
+  { name: 'Indigo', value: '#6366F1' },
+  { name: 'Teal', value: '#14B8A6' },
 ];
 
 export const SettingsView: React.FC = () => {
@@ -73,7 +86,6 @@ export const SettingsView: React.FC = () => {
     customSearchEngines,
     settingsTab,
     setCustomizeDrawerOpen,
-    setBrowserPromptOpen,
   } = useAppStore();
   const lang = preferences.language ?? 'en';
   const isAr = lang === 'ar';
@@ -288,38 +300,39 @@ export const SettingsView: React.FC = () => {
       </div>
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-4">
-        <nav className="flex flex-row lg:flex-col gap-1 overflow-x-auto rounded-[var(--radius-card)] border border-[var(--border-default)] bg-[var(--bg-card)] p-2 h-fit">
+        <nav className="ds-glass flex flex-row lg:flex-col gap-1 overflow-x-auto lg:overflow-y-auto lg:sticky lg:top-6 lg:self-start lg:max-h-[calc(100vh-7rem)] rounded-[var(--radius-card)] p-2 h-fit">
           {(
             [
-              { id: 'start-page', label: lang === 'ar' ? 'صفحة البداية والخلفيات' : 'Start Page & Wallpapers' },
-              { id: 'prayer', label: copy.prayerTabLabel },
-              { id: 'chrome', label: copy.chromeTabLabel },
-              { id: 'appearance', label: lang === 'ar' ? 'المظهر' : 'Appearance' },
-              { id: 'general', label: lang === 'ar' ? 'عام والواجهات' : 'General & APIs' },
-              { id: 'workspace', label: lang === 'ar' ? 'مساحة العمل' : 'Workspace & Widgets' },
-              { id: 'storage', label: lang === 'ar' ? 'التخزين المحلي' : 'Data & Storage' },
-              { id: 'backup', label: lang === 'ar' ? 'النسخ الاحتياطي' : 'Backup & Restore' },
-              { id: 'shortcuts', label: lang === 'ar' ? 'اختصارات لوحة المفاتيح' : 'Keyboard Shortcuts' },
-              { id: 'privacy', label: lang === 'ar' ? 'الخصوصية' : 'Privacy' },
-              { id: 'about', label: lang === 'ar' ? 'حول و PWA' : 'About & PWA' },
+              { id: 'start-page', label: isAr ? 'صفحة البداية والخلفيات' : 'Start Page & Wallpapers', Icon: Sparkles },
+              { id: 'appearance', label: isAr ? 'المظهر وتصميم العناصر' : 'Appearance & Style', Icon: Palette },
+              { id: 'prayer', label: copy.prayerTabLabel, Icon: MoonStar },
+              { id: 'chrome', label: copy.chromeTabLabel, Icon: Chrome },
+              { id: 'general', label: isAr ? 'عام و GitHub' : 'General & GitHub', Icon: SlidersHorizontal },
+              { id: 'workspace', label: isAr ? 'مساحة العمل' : 'Workspace & Widgets', Icon: LayoutGrid },
+              { id: 'storage', label: isAr ? 'التخزين المحلي' : 'Data & Storage', Icon: Database },
+              { id: 'backup', label: isAr ? 'النسخ الاحتياطي' : 'Backup & Restore', Icon: Archive },
+              { id: 'shortcuts', label: isAr ? 'اختصارات المفاتيح' : 'Keyboard Shortcuts', Icon: Keyboard },
+              { id: 'privacy', label: isAr ? 'الخصوصية' : 'Privacy', Icon: Shield },
+              { id: 'about', label: isAr ? 'حول و PWA' : 'About & PWA', Icon: Info },
             ] as const
-          ).map((item) => (
+          ).map(({ id, label, Icon }) => (
             <button
-              key={item.id}
+              key={id}
               type="button"
-              onClick={() => setTab(item.id)}
-              className={`rounded-[var(--radius-control)] px-3 py-2 text-start text-xs font-medium whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
-                tab === item.id
-                  ? 'bg-[var(--accent-primary)]/15 text-[var(--accent-primary)]'
-                  : 'text-[var(--text-secondary)] hover:bg-[var(--bg-surface)] hover:text-[var(--text-primary)]'
+              onClick={() => setTab(id)}
+              className={`flex items-center gap-2.5 rounded-[var(--radius-control)] px-3 py-2.5 text-start text-xs font-medium whitespace-nowrap shrink-0 cursor-pointer transition-all ${
+                tab === id
+                  ? 'bg-[var(--accent-primary)]/16 text-[var(--accent-primary)] shadow-sm'
+                  : 'text-[var(--text-secondary)] hover:bg-[var(--bg-surface)]/70 hover:text-[var(--text-primary)]'
               }`}
             >
-              {item.label}
+              <Icon className="h-3.5 w-3.5 shrink-0" />
+              <span>{label}</span>
             </button>
           ))}
         </nav>
 
-        <div className="lg:col-span-3 rounded-[var(--radius-card)] border border-[var(--border-default)] bg-[var(--bg-card)]/90 backdrop-blur-md p-5 space-y-6">
+        <div className="ds-glass lg:col-span-3 rounded-[var(--radius-card)] p-5 sm:p-6 space-y-6">
           {tab === 'prayer' && <PrayerDhikrSettings />}
           {tab === 'chrome' && (
             <div className="space-y-5">
@@ -337,9 +350,6 @@ export const SettingsView: React.FC = () => {
                     </p>
                   </div>
                 </div>
-                <Button size="sm" variant="secondary" onClick={() => setBrowserPromptOpen(true)}>
-                  {copy.chromeOpenSetupGuide}
-                </Button>
               </div>
 
               <div className="rounded-xl border border-[var(--border-default)] bg-[var(--bg-secondary)] p-4 space-y-3">
@@ -604,57 +614,154 @@ export const SettingsView: React.FC = () => {
           )}
 
           {tab === 'appearance' && (
-            <div className="space-y-6">
-              <div>
-                <h2 className="font-display text-sm font-semibold text-[var(--text-primary)]">Theme</h2>
-                <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
-                  {THEMES.map((t) => (
+            <div className="space-y-7">
+              {/* Live Mini Preview */}
+              <div className="rounded-2xl border border-[var(--border-subtle)] bg-gradient-to-br from-[var(--accent-primary)]/15 via-transparent to-[var(--accent-secondary)]/15 p-4 space-y-2.5">
+                <div className="flex items-center justify-between text-[11px] text-[var(--text-muted)]">
+                  <span className="font-semibold text-[var(--text-primary)]">{copy.uiLivePreview}</span>
+                  <span className="font-mono uppercase">{preferences.uiStyle ?? 'glass'} · {preferences.theme}</span>
+                </div>
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                  <div className="ds-glass rounded-[var(--radius-card)] p-3 space-y-1.5 sm:col-span-2">
+                    <div className="flex items-center gap-2">
+                      <span className="h-2.5 w-2.5 rounded-full bg-[var(--accent-primary)]" />
+                      <span className="text-xs font-semibold text-[var(--text-primary)]">
+                        {isAr ? 'معاينة البطاقات والعناصر' : 'Surface & Card Preview'}
+                      </span>
+                    </div>
+                    <p className="text-[11px] text-[var(--text-secondary)]">
+                      {isAr
+                        ? 'ينعكس هذا النمط على الشريط السفلي، شريط الصلاة، والويدجت.'
+                        : 'Applied live across dock, prayer bar, and workspace widgets.'}
+                    </p>
+                  </div>
+                  <div className="ds-glass rounded-[var(--radius-card)] p-3 flex flex-col justify-between gap-2">
+                    <span className="text-[10px] text-[var(--text-muted)]">
+                      {isAr ? 'اللون الأساسي' : 'Accent Action'}
+                    </span>
+                    <span className="inline-flex h-7 items-center justify-center rounded-[var(--radius-control)] bg-[var(--accent-primary)] px-3 text-[11px] font-semibold text-white">
+                      {isAr ? 'زر تجريبي' : 'Action'}
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              {/* 8 UI Surface Design Styles */}
+              <div className="space-y-3">
+                <div>
+                  <h2 className="font-display text-sm font-semibold text-[var(--text-primary)]">
+                    {copy.uiSurfaceTitle}
+                  </h2>
+                  <p className="mt-0.5 text-xs text-[var(--text-secondary)]">
+                    {copy.uiSurfaceDesc}
+                  </p>
+                </div>
+                <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                  {UI_STYLE_OPTIONS.map((style) => {
+                    const active = (preferences.uiStyle ?? 'glass') === style.id;
+                    return (
+                      <button
+                        key={style.id}
+                        type="button"
+                        onClick={() => void updatePreferences({ uiStyle: style.id })}
+                        className={`rounded-xl border p-2.5 text-start cursor-pointer transition-all space-y-2 ${
+                          active
+                            ? 'border-[var(--accent-primary)] bg-[var(--accent-primary)]/12 ring-1 ring-[var(--accent-primary)]/35'
+                            : 'border-[var(--border-default)] bg-[var(--bg-secondary)]/55 hover:border-[var(--text-muted)]'
+                        }`}
+                      >
+                        <div
+                          className={`h-12 w-full rounded-lg p-2 flex flex-col justify-between ${
+                            isLight ? style.previewLightClass : style.previewClass
+                          }`}
+                        >
+                          <div className="h-1.5 w-10 rounded-full bg-[var(--accent-primary)]" />
+                          <div className="h-1.5 w-full rounded-full bg-current opacity-20" />
+                        </div>
+                        <div>
+                          <p className="text-xs font-semibold text-[var(--text-primary)]">
+                            {isAr ? style.nameAr : style.nameEn}
+                          </p>
+                          <p className="line-clamp-2 text-[10px] leading-snug text-[var(--text-muted)]">
+                            {isAr ? style.descAr : style.descEn}
+                          </p>
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Theme Picker */}
+              <div className="space-y-3 border-t border-[var(--border-subtle)] pt-5">
+                <h2 className="font-display text-sm font-semibold text-[var(--text-primary)]">
+                  {isAr ? 'السمة اللونية (Theme)' : 'Theme'}
+                </h2>
+                <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                  {THEMES.map((item) => (
                     <button
-                      key={t.id}
+                      key={item.id}
                       type="button"
-                      onClick={() => void updatePreferences({ theme: t.id })}
-                      className={`rounded-[var(--radius-control)] border p-3 text-left cursor-pointer transition-colors ${
-                        preferences.theme === t.id
-                          ? 'border-[var(--accent-primary)] bg-[var(--accent-primary)]/10'
-                          : 'border-[var(--border-default)] bg-[var(--bg-secondary)]'
+                      onClick={() => void updatePreferences({ theme: item.id })}
+                      className={`rounded-xl border p-3 text-start cursor-pointer transition-colors ${
+                        preferences.theme === item.id
+                          ? 'border-[var(--accent-primary)] bg-[var(--accent-primary)]/12'
+                          : 'border-[var(--border-default)] bg-[var(--bg-secondary)]/60 hover:border-[var(--text-muted)]'
                       }`}
                     >
                       <div
-                        className="mb-2 h-8 w-full rounded border border-[var(--border-subtle)]"
-                        style={{ backgroundColor: t.preview }}
-                      />
-                      <span className="text-xs font-medium text-[var(--text-primary)]">{t.name}</span>
+                        className="mb-2 flex h-9 w-full items-end rounded-lg border border-[var(--border-subtle)] p-1.5"
+                        style={{ backgroundColor: item.preview }}
+                      >
+                        <div className="h-2.5 w-full rounded" style={{ backgroundColor: item.accentBar }} />
+                      </div>
+                      <span className="text-xs font-medium text-[var(--text-primary)]">
+                        {isAr ? item.nameAr : item.nameEn}
+                      </span>
                     </button>
                   ))}
                 </div>
               </div>
 
-              <div>
+              {/* Accent Colors + Custom Picker */}
+              <div className="space-y-3 border-t border-[var(--border-subtle)] pt-5">
                 <h2 className="font-display text-sm font-semibold text-[var(--text-primary)]">
-                  Accent Color
+                  {isAr ? 'اللون الأساسي (Accent)' : 'Accent Color'}
                 </h2>
-                <div className="mt-3 flex flex-wrap gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   {ACCENTS.map((a) => (
                     <button
                       key={a.value}
                       type="button"
                       onClick={() => void updatePreferences({ accentColor: a.value })}
-                      className={`flex items-center gap-2 rounded-[var(--radius-control)] border px-3 py-1.5 text-xs cursor-pointer ${
-                        preferences.accentColor === a.value
-                          ? 'border-[var(--accent-primary)] text-[var(--text-primary)]'
-                          : 'border-[var(--border-default)] text-[var(--text-secondary)]'
+                      className={`flex items-center gap-2 rounded-xl border px-3 py-1.5 text-xs cursor-pointer transition-colors ${
+                        preferences.accentColor.toLowerCase() === a.value.toLowerCase()
+                          ? 'border-[var(--accent-primary)] bg-[var(--accent-primary)]/12 text-[var(--text-primary)] font-medium'
+                          : 'border-[var(--border-default)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                       }`}
                     >
-                      <span className="h-3 w-3 rounded-full" style={{ backgroundColor: a.value }} />
+                      <span className="h-3.5 w-3.5 rounded-full shadow-inner" style={{ backgroundColor: a.value }} />
                       {a.name}
                     </button>
                   ))}
+                  <label className="flex items-center gap-2 rounded-xl border border-[var(--border-default)] px-2.5 py-1 text-xs text-[var(--text-secondary)] cursor-pointer">
+                    <input
+                      type="color"
+                      value={preferences.accentColor}
+                      onChange={(e) => void updatePreferences({ accentColor: e.target.value })}
+                      className="h-5 w-5 cursor-pointer rounded border-0 bg-transparent p-0"
+                    />
+                    <span className="font-mono text-[11px] uppercase">{preferences.accentColor}</span>
+                  </label>
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-                <label className="text-xs">
-                  <span className="text-[var(--text-secondary)]">Border Radius</span>
+              {/* Detailed Layout & Visual Controls */}
+              <div className="grid grid-cols-1 gap-4 border-t border-[var(--border-subtle)] pt-5 sm:grid-cols-2 lg:grid-cols-3">
+                <label className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-secondary)]/55 p-3 text-xs">
+                  <span className="text-[var(--text-secondary)]">
+                    {isAr ? 'استدارة الزوايا' : 'Border Radius'}
+                  </span>
                   <select
                     value={preferences.borderRadius}
                     onChange={(e) =>
@@ -662,16 +769,18 @@ export const SettingsView: React.FC = () => {
                         borderRadius: e.target.value as 'sharp' | 'medium' | 'rounded',
                       })
                     }
-                    className="mt-1.5 h-9 w-full rounded-[var(--radius-control)] border border-[var(--border-default)] bg-[var(--bg-secondary)] px-2 text-xs text-[var(--text-primary)]"
+                    className="mt-2 h-9 w-full rounded-[var(--radius-control)] border border-[var(--border-default)] bg-[var(--bg-card)] px-2.5 text-xs text-[var(--text-primary)]"
                   >
-                    <option value="sharp">Sharp (6px)</option>
-                    <option value="medium">Medium (12px)</option>
-                    <option value="rounded">Rounded (18px)</option>
+                    <option value="sharp">{isAr ? 'حادة (6px)' : 'Sharp (6px)'}</option>
+                    <option value="medium">{isAr ? 'متوسطة (12px)' : 'Medium (12px)'}</option>
+                    <option value="rounded">{isAr ? 'دائرية ناعمة (18px)' : 'Rounded (18px)'}</option>
                   </select>
                 </label>
 
-                <label className="text-xs">
-                  <span className="text-[var(--text-secondary)]">Widget Spacing</span>
+                <label className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-secondary)]/55 p-3 text-xs">
+                  <span className="text-[var(--text-secondary)]">
+                    {isAr ? 'المسافات بين الويدجت' : 'Widget Spacing'}
+                  </span>
                   <select
                     value={preferences.widgetSpacing}
                     onChange={(e) =>
@@ -679,28 +788,68 @@ export const SettingsView: React.FC = () => {
                         widgetSpacing: e.target.value as 'compact' | 'comfortable' | 'spacious',
                       })
                     }
-                    className="mt-1.5 h-9 w-full rounded-[var(--radius-control)] border border-[var(--border-default)] bg-[var(--bg-secondary)] px-2 text-xs text-[var(--text-primary)]"
+                    className="mt-2 h-9 w-full rounded-[var(--radius-control)] border border-[var(--border-default)] bg-[var(--bg-card)] px-2.5 text-xs text-[var(--text-primary)]"
                   >
-                    <option value="compact">Compact (10px)</option>
-                    <option value="comfortable">Comfortable (16px)</option>
-                    <option value="spacious">Spacious (24px)</option>
+                    <option value="compact">{isAr ? 'مضغوط (10px)' : 'Compact (10px)'}</option>
+                    <option value="comfortable">{isAr ? 'مريح (16px)' : 'Comfortable (16px)'}</option>
+                    <option value="spacious">{isAr ? 'واسع (24px)' : 'Spacious (24px)'}</option>
                   </select>
                 </label>
 
-                <label className="text-xs">
-                  <span className="text-[var(--text-secondary)]">
-                    Card Opacity ({Math.round(preferences.cardOpacity * 100)}%)
-                  </span>
+                <label className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-secondary)]/55 p-3 text-xs">
+                  <span className="text-[var(--text-secondary)]">{copy.uiFontScaleLabel}</span>
+                  <select
+                    value={preferences.uiFontScale ?? 'md'}
+                    onChange={(e) =>
+                      void updatePreferences({
+                        uiFontScale: e.target.value as UiFontScale,
+                      })
+                    }
+                    className="mt-2 h-9 w-full rounded-[var(--radius-control)] border border-[var(--border-default)] bg-[var(--bg-card)] px-2.5 text-xs text-[var(--text-primary)]"
+                  >
+                    <option value="sm">{copy.uiFontSmall}</option>
+                    <option value="md">{copy.uiFontMedium}</option>
+                    <option value="lg">{copy.uiFontLarge}</option>
+                  </select>
+                </label>
+
+                <label className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-secondary)]/55 p-3 text-xs">
+                  <div className="flex items-center justify-between text-[var(--text-secondary)]">
+                    <span>{isAr ? 'شفافية البطاقات' : 'Card Opacity'}</span>
+                    <span className="font-mono text-[var(--text-primary)]">
+                      {Math.round(preferences.cardOpacity * 100)}%
+                    </span>
+                  </div>
                   <input
                     type="range"
-                    min={0.75}
+                    min={0.6}
                     max={1}
                     step={0.05}
                     value={preferences.cardOpacity}
                     onChange={(e) =>
                       void updatePreferences({ cardOpacity: Number(e.target.value) })
                     }
-                    className="mt-3 w-full"
+                    className="mt-3 w-full accent-[var(--accent-primary)]"
+                  />
+                </label>
+
+                <label className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-secondary)]/55 p-3 text-xs sm:col-span-2">
+                  <div className="flex items-center justify-between text-[var(--text-secondary)]">
+                    <span>{copy.uiBlurLabel}</span>
+                    <span className="font-mono text-[var(--text-primary)]">
+                      {preferences.uiBlur ?? 18}px
+                    </span>
+                  </div>
+                  <input
+                    type="range"
+                    min={0}
+                    max={40}
+                    step={2}
+                    value={preferences.uiBlur ?? 18}
+                    onChange={(e) =>
+                      void updatePreferences({ uiBlur: Number(e.target.value) })
+                    }
+                    className="mt-3 w-full accent-[var(--accent-primary)]"
                   />
                 </label>
               </div>
@@ -708,13 +857,38 @@ export const SettingsView: React.FC = () => {
           )}
 
           {tab === 'general' && (
-            <div className="space-y-4">
-              <h2 className="font-display text-sm font-semibold text-[var(--text-primary)]">
-                General & API Preferences
-              </h2>
+            <div className="space-y-5">
+              <div>
+                <h2 className="font-display text-sm font-semibold text-[var(--text-primary)]">
+                  {isAr ? 'التفضيلات العامة وتكامل GitHub' : 'General & GitHub Preferences'}
+                </h2>
+                <p className="mt-0.5 text-xs text-[var(--text-secondary)]">
+                  {isAr
+                    ? 'إعدادات الفلاتر الافتراضية، مدينة الطقس، وحساب GitHub العام.'
+                    : 'Default filters, weather city, and your public GitHub username.'}
+                </p>
+              </div>
+
+              <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-secondary)]/55 p-4 space-y-2.5">
+                <div className="flex items-center gap-2 text-xs font-semibold text-[var(--text-primary)]">
+                  <User className="h-4 w-4 text-[var(--accent-primary)]" />
+                  <span>{copy.githubProfileLabel}</span>
+                </div>
+                <Input
+                  dir="ltr"
+                  value={preferences.githubUsername ?? ''}
+                  onChange={(e) => void updatePreferences({ githubUsername: e.target.value })}
+                  placeholder="e.g. torvalds"
+                  className="max-w-sm"
+                />
+                <p className="text-[11px] text-[var(--text-muted)]">{copy.githubProfileHint}</p>
+              </div>
+
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <label className="text-xs">
-                  <span className="text-[var(--text-secondary)]">Default Technology Filter</span>
+                  <span className="text-[var(--text-secondary)]">
+                    {isAr ? 'فلتر اللغة البرمجية الافتراضي' : 'Default Technology Filter'}
+                  </span>
                   <Input
                     value={preferences.defaultLanguageFilter}
                     onChange={(e) =>
@@ -724,7 +898,9 @@ export const SettingsView: React.FC = () => {
                   />
                 </label>
                 <label className="text-xs">
-                  <span className="text-[var(--text-secondary)]">Default Weather City</span>
+                  <span className="text-[var(--text-secondary)]">
+                    {isAr ? 'مدينة الطقس الافتراضية' : 'Default Weather City'}
+                  </span>
                   <Input
                     value={preferences.weatherCity}
                     onChange={(e) => void updatePreferences({ weatherCity: e.target.value })}
@@ -738,14 +914,32 @@ export const SettingsView: React.FC = () => {
           {tab === 'workspace' && (
             <div className="space-y-4">
               <h2 className="font-display text-sm font-semibold text-[var(--text-primary)]">
-                Sidebar & Workspace Behavior
+                {isAr ? 'سلوك مساحة العمل والويدجت' : 'Sidebar & Workspace Behavior'}
               </h2>
-              <label className="flex items-center justify-between rounded-[var(--radius-control)] border border-[var(--border-subtle)] bg-[var(--bg-secondary)] p-3 text-xs">
-                <span className="text-[var(--text-primary)]">Collapse sidebar by default on desktop</span>
+              <label className="flex items-center justify-between rounded-[var(--radius-control)] border border-[var(--border-subtle)] bg-[var(--bg-secondary)]/60 p-3.5 text-xs cursor-pointer">
+                <span className="text-[var(--text-primary)]">
+                  {isAr
+                    ? 'طي الشريط الجانبي افتراضياً على سطح المكتب'
+                    : 'Collapse sidebar by default on desktop'}
+                </span>
                 <input
                   type="checkbox"
                   checked={preferences.sidebarCollapsed}
                   onChange={(e) => void updatePreferences({ sidebarCollapsed: e.target.checked })}
+                  className="accent-[var(--accent-primary)]"
+                />
+              </label>
+              <label className="flex items-center justify-between rounded-[var(--radius-control)] border border-[var(--border-subtle)] bg-[var(--bg-secondary)]/60 p-3.5 text-xs cursor-pointer">
+                <span className="text-[var(--text-primary)]">
+                  {isAr
+                    ? 'طي اختصارات الوصول السريع إلى صف واحد افتراضياً'
+                    : 'Collapse Quick Access shortcuts to a single row by default'}
+                </span>
+                <input
+                  type="checkbox"
+                  checked={preferences.shortcutsCollapsed ?? true}
+                  onChange={(e) => void updatePreferences({ shortcutsCollapsed: e.target.checked })}
+                  className="accent-[var(--accent-primary)]"
                 />
               </label>
             </div>
@@ -754,24 +948,24 @@ export const SettingsView: React.FC = () => {
           {tab === 'storage' && (
             <div className="space-y-4">
               <h2 className="font-display text-sm font-semibold text-[var(--text-primary)]">
-                Local IndexedDB Storage
+                {isAr ? 'التخزين المحلي (IndexedDB)' : 'Local IndexedDB Storage'}
               </h2>
               <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 text-xs tabular-nums">
                 {[
-                  { label: 'Workspaces', val: counts.workspaces },
-                  { label: 'Widget Instances', val: counts.widgets },
-                  { label: 'Quick Shortcuts', val: counts.shortcuts },
-                  { label: 'Custom Engines', val: counts.searchEngines },
-                  { label: 'Local Wallpapers', val: counts.wallpapers },
-                  { label: 'Bookmarks', val: counts.bookmarks },
-                  { label: 'Notes', val: counts.notes },
-                  { label: 'Tasks', val: counts.tasks },
-                  { label: 'Snippets', val: counts.snippets },
-                  { label: 'Cached API Responses', val: counts.cached },
+                  { label: isAr ? 'مساحات العمل' : 'Workspaces', val: counts.workspaces },
+                  { label: isAr ? 'الويدجت' : 'Widget Instances', val: counts.widgets },
+                  { label: isAr ? 'الاختصارات' : 'Quick Shortcuts', val: counts.shortcuts },
+                  { label: isAr ? 'محركات البحث' : 'Custom Engines', val: counts.searchEngines },
+                  { label: isAr ? 'الخلفيات المحلية' : 'Local Wallpapers', val: counts.wallpapers },
+                  { label: isAr ? 'الإشارات المرجعية' : 'Bookmarks', val: counts.bookmarks },
+                  { label: isAr ? 'الملاحظات' : 'Notes', val: counts.notes },
+                  { label: isAr ? 'المهام' : 'Tasks', val: counts.tasks },
+                  { label: isAr ? 'المقتطفات' : 'Snippets', val: counts.snippets },
+                  { label: isAr ? 'ذاكرة التخزين المؤقت' : 'Cached API Responses', val: counts.cached },
                 ].map((stat) => (
                   <div
                     key={stat.label}
-                    className="rounded-[var(--radius-control)] border border-[var(--border-subtle)] bg-[var(--bg-secondary)] p-3"
+                    className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-secondary)]/60 p-3"
                   >
                     <p className="text-[var(--text-muted)]">{stat.label}</p>
                     <p className="mt-1 font-mono text-lg font-semibold text-[var(--text-primary)]">
@@ -783,11 +977,11 @@ export const SettingsView: React.FC = () => {
               <div className="flex flex-wrap gap-2 pt-2">
                 <Button size="sm" variant="secondary" onClick={() => void handleClearCache()}>
                   <RotateCcw className="h-3.5 w-3.5" />
-                  Clear Cached API Responses
+                  {isAr ? 'مسح ذاكرة API المؤقتة' : 'Clear Cached API Responses'}
                 </Button>
                 <Button size="sm" variant="danger" onClick={() => setClearConfirmOpen(true)}>
                   <Trash2 className="h-3.5 w-3.5" />
-                  Clear All Local Data
+                  {isAr ? 'مسح جميع البيانات المحلية' : 'Clear All Local Data'}
                 </Button>
               </div>
             </div>
@@ -796,21 +990,23 @@ export const SettingsView: React.FC = () => {
           {tab === 'backup' && (
             <div className="space-y-4">
               <h2 className="font-display text-sm font-semibold text-[var(--text-primary)]">
-                JSON Backup & Restore
+                {isAr ? 'النسخ الاحتياطي والاستعادة (JSON)' : 'JSON Backup & Restore'}
               </h2>
               <p className="text-xs leading-relaxed text-[var(--text-secondary)]">
-                All DevSpace data stays strictly inside this browser’s IndexedDB and is not automatically synced across devices. Export a JSON backup file to archive or transfer your workspace.
+                {isAr
+                  ? 'تُحفظ جميع بيانات DevSpace محلياً داخل متصفحك فقط ولا يتم رفعها لأي خادم. يمكنك تصدير نسخة احتياطية JSON لنقل مساحتك أو حفظها.'
+                  : 'All DevSpace data stays strictly inside this browser’s IndexedDB and is not automatically synced across devices. Export a JSON backup file to archive or transfer your workspace.'}
               </p>
 
               <div className="flex flex-wrap items-center gap-3">
                 <Button variant="primary" onClick={() => void handleExport()}>
                   <Download className="h-4 w-4" />
-                  Export JSON Backup
+                  {isAr ? 'تصدير نسخة JSON' : 'Export JSON Backup'}
                 </Button>
 
                 <label className="inline-flex h-9 cursor-pointer items-center gap-2 rounded-[var(--radius-control)] border border-[var(--border-default)] bg-[var(--bg-surface)] px-4 text-sm font-medium text-[var(--text-primary)] hover:bg-[var(--bg-card-hover)]">
                   <Upload className="h-4 w-4" />
-                  <span>Import Backup JSON</span>
+                  <span>{isAr ? 'استيراد نسخة JSON' : 'Import Backup JSON'}</span>
                   <input
                     type="file"
                     accept="application/json,.json"
@@ -825,20 +1021,21 @@ export const SettingsView: React.FC = () => {
               {pendingBackup && (
                 <div className="rounded-[var(--radius-control)] border border-[var(--status-warning)]/40 bg-[var(--status-warning)]/10 p-4 space-y-3">
                   <p className="text-xs font-semibold text-[var(--text-primary)]">
-                    Ready to restore backup from {new Date(pendingBackup.exportedAt).toLocaleString()}
+                    {isAr
+                      ? `جاهز لاستعادة النسخة الاحتياطية من ${new Date(pendingBackup.exportedAt).toLocaleString('ar')}`
+                      : `Ready to restore backup from ${new Date(pendingBackup.exportedAt).toLocaleString()}`}
                   </p>
                   <p className="text-xs text-[var(--text-secondary)]">
-                    Contains {pendingBackup.data.workspaces.length} workspaces,{' '}
-                    {pendingBackup.data.widgetInstances.length} widgets,{' '}
-                    {pendingBackup.data.bookmarks.length} bookmarks, and{' '}
-                    {pendingBackup.data.notes.length} notes. Restoring will replace current local data.
+                    {isAr
+                      ? `تحتوي على ${pendingBackup.data.workspaces.length} مساحات عمل، ${pendingBackup.data.widgetInstances.length} ويدجت، ${pendingBackup.data.bookmarks.length} إشارات، و${pendingBackup.data.notes.length} ملاحظات. ستستبدل البيانات المحلية الحالية.`
+                      : `Contains ${pendingBackup.data.workspaces.length} workspaces, ${pendingBackup.data.widgetInstances.length} widgets, ${pendingBackup.data.bookmarks.length} bookmarks, and ${pendingBackup.data.notes.length} notes. Restoring will replace current local data.`}
                   </p>
                   <div className="flex gap-2">
                     <Button size="sm" variant="primary" onClick={() => void confirmRestore()}>
-                      Confirm Restore
+                      {isAr ? 'تأكيد الاستعادة' : 'Confirm Restore'}
                     </Button>
                     <Button size="sm" variant="ghost" onClick={() => setPendingBackup(null)}>
-                      Cancel
+                      {copy.cancel}
                     </Button>
                   </div>
                 </div>
@@ -849,19 +1046,34 @@ export const SettingsView: React.FC = () => {
           {tab === 'shortcuts' && (
             <div className="space-y-3">
               <h2 className="font-display text-sm font-semibold text-[var(--text-primary)]">
-                Keyboard Shortcuts
+                {isAr ? 'اختصارات لوحة المفاتيح' : 'Keyboard Shortcuts'}
               </h2>
               <div className="divide-y divide-[var(--border-subtle)] text-xs">
                 {[
-                  { keys: '/', action: 'Focus Start Page Search Bar' },
-                  { keys: 'Ctrl / Cmd + K', action: 'Open Global Command Palette' },
-                  { keys: 'Escape', action: 'Clear search or close active dialog' },
-                  { keys: 'Arrow Up / Down', action: 'Navigate commands inside Command Palette' },
-                  { keys: 'Enter', action: 'Submit search or execute selected command' },
+                  {
+                    keys: '/',
+                    action: isAr ? 'التركيز على شريط البحث في صفحة البداية' : 'Focus Start Page Search Bar',
+                  },
+                  {
+                    keys: 'Ctrl / Cmd + K',
+                    action: isAr ? 'فتح لوحة الأوامر السريعة' : 'Open Global Command Palette',
+                  },
+                  {
+                    keys: 'Escape',
+                    action: isAr ? 'مسح البحث أو إغلاق النافذة النشطة' : 'Clear search or close active dialog',
+                  },
+                  {
+                    keys: 'Arrow Up / Down',
+                    action: isAr ? 'التنقل داخل لوحة الأوامر' : 'Navigate commands inside Command Palette',
+                  },
+                  {
+                    keys: 'Enter',
+                    action: isAr ? 'تنفيذ البحث أو الأمر المحدد' : 'Submit search or execute selected command',
+                  },
                 ].map((row) => (
                   <div key={row.keys} className="flex items-center justify-between py-2.5">
                     <span className="text-[var(--text-secondary)]">{row.action}</span>
-                    <kbd className="rounded border border-[var(--border-default)] bg-[var(--bg-secondary)] px-2 py-1 font-mono text-[11px] text-[var(--text-primary)]">
+                    <kbd dir="ltr" className="rounded border border-[var(--border-default)] bg-[var(--bg-secondary)] px-2 py-1 font-mono text-[11px] text-[var(--text-primary)]">
                       {row.keys}
                     </kbd>
                   </div>
@@ -874,13 +1086,19 @@ export const SettingsView: React.FC = () => {
             <div className="space-y-3 text-xs leading-relaxed text-[var(--text-secondary)]">
               <div className="flex items-center gap-2 text-sm font-semibold text-[var(--text-primary)]">
                 <Shield className="h-4 w-4 text-[var(--status-success)]" />
-                <span>Local-First Privacy Architecture</span>
+                <span>
+                  {isAr ? 'خصوصية محلية بالكامل (Local-First)' : 'Local-First Privacy Architecture'}
+                </span>
               </div>
               <p>
-                DevSpace runs entirely in your browser with zero backend servers, zero user tracking, and zero telemetry uploads. Personal notes, tasks, bookmarks, snippets, and saved API requests remain strictly in local IndexedDB storage.
+                {isAr
+                  ? 'يعمل DevSpace بالكامل داخل متصفحك دون خوادم خلفية أو تتبع أو جمع بيانات. ملاحظاتك ومهامك واختصاراتك وملفاتك المحلية تبقى حصرياً في قاعدة بيانات IndexedDB داخل جهازك.'
+                  : 'DevSpace runs entirely in your browser with zero backend servers, zero user tracking, and zero telemetry uploads. Personal notes, tasks, bookmarks, snippets, and saved API requests remain strictly in local IndexedDB storage.'}
               </p>
               <p>
-                External feeds (GitHub REST API, Hacker News, npm Registry, PyPI, DEV/Forem, and Open-Meteo) are queried directly from your browser using public endpoints and cached locally to minimize network requests and support offline review.
+                {isAr
+                  ? 'يتم جلب البيانات الخارجية (GitHub، Hacker News، npm، PyPI، Open-Meteo، AlAdhan، وAlQuran Cloud) مباشرة من المصادر العامة المفتوحة مع حفظ مؤقت محلي لتسريع التصفح وتقليل الاستهلاك.'
+                  : 'External feeds (GitHub REST API, Hacker News, npm Registry, PyPI, DEV/Forem, Open-Meteo, AlAdhan, and AlQuran Cloud) are queried directly from your browser using public endpoints and cached locally to minimize network requests.'}
               </p>
             </div>
           )}
@@ -890,11 +1108,13 @@ export const SettingsView: React.FC = () => {
               <div>
                 <h2 className="font-display text-base font-bold text-[var(--text-primary)]">DevSpace</h2>
                 <p className="text-xs text-[var(--text-secondary)]">
-                  Your Workspace. Your Workflow. Your DevSpace.
+                  {isAr ? 'مساحتك الخاصة. أسلوب عملك. DevSpace.' : 'Your Workspace. Your Workflow. Your DevSpace.'}
                 </p>
               </div>
               <p className="text-xs leading-relaxed text-[var(--text-secondary)]">
-                Personal Developer Operating System built with React, TypeScript, Tailwind CSS, Dexie.js, Zustand, dnd-kit, CodeMirror, and Vite PWA.
+                {isAr
+                  ? 'نظام تشغيل شخصي للمطور وصفحة بداية متكاملة للمتصفح تدعم العربية، الخلفيات المحلية، أوقات الصلاة والأذان، مشغل القرآن الكريم، وملف GitHub الشخصي.'
+                  : 'Personal Developer Operating System and browser start page built with React, TypeScript, Tailwind CSS, Dexie.js, Zustand, dnd-kit, CodeMirror, and Vite PWA.'}
               </p>
               <PWAInstallButton />
             </div>
@@ -905,9 +1125,13 @@ export const SettingsView: React.FC = () => {
       <ConfirmDialog
         open={clearConfirmOpen}
         onOpenChange={setClearConfirmOpen}
-        title="Clear All Local Data?"
-        description="This permanently erases all local workspaces, notes, tasks, bookmarks, snippets, shortcuts, custom search engines, and preferences, then restores clean starter defaults."
-        confirmLabel="Clear & Reset"
+        title={isAr ? 'مسح جميع البيانات المحلية؟' : 'Clear All Local Data?'}
+        description={
+          isAr
+            ? 'سيؤدي هذا إلى حذف جميع مساحات العمل والملاحظات والمهام والاختصارات والخلفيات والتفضيلات نهائياً واستعادة الإعدادات الافتراضية.'
+            : 'This permanently erases all local workspaces, notes, tasks, bookmarks, snippets, shortcuts, custom search engines, and preferences, then restores clean starter defaults.'
+        }
+        confirmLabel={isAr ? 'مسح وإعادة ضبط' : 'Clear & Reset'}
         danger
         onConfirm={handleClearAllData}
       />

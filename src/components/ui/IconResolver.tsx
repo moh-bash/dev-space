@@ -13,8 +13,10 @@ import {
   Flame,
   GitBranch,
   Globe,
+  Headphones,
   Layers,
   Map,
+  MoonStar,
   Newspaper,
   Package,
   Search,
@@ -22,6 +24,7 @@ import {
   Tag,
   Target,
   Timer,
+  User,
 } from 'lucide-react';
 
 const ICON_MAP: Record<string, React.ComponentType<{ className?: string }>> = {
@@ -38,8 +41,10 @@ const ICON_MAP: Record<string, React.ComponentType<{ className?: string }>> = {
   Flame,
   GitBranch,
   Globe,
+  Headphones,
   Layers,
   Map,
+  MoonStar,
   Newspaper,
   Package,
   Search,
@@ -47,6 +52,7 @@ const ICON_MAP: Record<string, React.ComponentType<{ className?: string }>> = {
   Tag,
   Target,
   Timer,
+  User,
 };
 
 export const IconResolver: React.FC<{ name: string; className?: string }> = ({

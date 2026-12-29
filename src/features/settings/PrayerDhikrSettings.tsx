@@ -1,13 +1,18 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  BellRing,
   BookOpen,
+  CheckCircle2,
   Compass,
+  Download,
+  Loader2,
   LocateFixed,
   Play,
   Square,
   Trash2,
   Upload,
   Volume2,
+  VolumeX,
 } from 'lucide-react';
 import { useAppStore } from '@/src/stores/appStore';
 import {
@@ -17,11 +22,19 @@ import {
 } from '@/src/lib/prayerTimes';
 import {
   ADHAN_VOICES,
+  getBuiltinAudioCacheId,
   playAdhan,
+  saveBuiltinAdhanLocally,
   stopAdhan,
   subscribeAdhanPlaying,
   validateAudioFile,
 } from '@/src/lib/adhanAudio';
+import {
+  STARTUP_AYAHS,
+  playStartupSound,
+  stopStartupSound,
+  type StartupSoundMode,
+} from '@/src/lib/startupSound';
 import { readFileAsDataUrl } from '@/src/lib/wallpapers';
 import { t } from '@/src/lib/i18n';
 import { Button, Input } from '@/src/components/ui/Primitives';
@@ -34,6 +47,7 @@ export const PrayerDhikrSettings: React.FC = () => {
     updatePreferences,
     addCustomAdhanAudio,
     deleteCustomAdhanAudio,
+    refreshAdhanAudio,
     addToast,
   } = useAppStore();
 
@@ -43,12 +57,18 @@ export const PrayerDhikrSettings: React.FC = () => {
 
   const [detecting, setDetecting] = useState(false);
   const [playing, setPlaying] = useState(false);
+  const [savingOffline, setSavingOffline] = useState(false);
+  const [startupPlaying, setStartupPlaying] = useState(false);
   const [audioError, setAudioError] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => subscribeAdhanPlaying(setPlaying), []);
+  useEffect(() => () => stopStartupSound(), []);
 
   const prayerEnabled = preferences.prayerEnabled ?? true;
+  const prayerShowCountdown = preferences.prayerShowCountdown ?? true;
+  const prayerShowNextTime = preferences.prayerShowNextTime ?? true;
+  const prayerShowAllTimes = preferences.prayerShowAllTimes ?? true;
   const country = preferences.prayerCountry || 'Saudi Arabia';
   const city = preferences.prayerCity || 'Makkah';
   const method = preferences.prayerMethod ?? 4;
@@ -57,6 +77,10 @@ export const PrayerDhikrSettings: React.FC = () => {
   const adhanVoice: AdhanVoiceId = preferences.adhanVoice ?? 'makkah';
   const adhanVolume = preferences.adhanVolume ?? 0.85;
   const customAudioId = preferences.adhanCustomAudioId;
+
+  const startupSoundMode: StartupSoundMode = preferences.startupSoundMode ?? 'chime';
+  const startupSoundAyah = preferences.startupSoundAyah ?? '1:1';
+  const startupSoundVolume = preferences.startupSoundVolume ?? 0.6;
 
   const dhikrEnabled = preferences.dhikrEnabled ?? true;
   const dhikrMode: DhikrMode = preferences.dhikrMode ?? 'both';
@@ -71,9 +95,25 @@ export const PrayerDhikrSettings: React.FC = () => {
     [country],
   );
 
+  const uploadedCustomAudio = useMemo(
+    () => customAdhanAudio.filter((a) => !a.id.startsWith('builtin:')),
+    [customAdhanAudio],
+  );
+
   const activeCustomAudio = useMemo(
-    () => customAdhanAudio.find((a) => a.id === customAudioId) ?? customAdhanAudio[0] ?? null,
-    [customAdhanAudio, customAudioId],
+    () => uploadedCustomAudio.find((a) => a.id === customAudioId) ?? uploadedCustomAudio[0] ?? null,
+    [uploadedCustomAudio, customAudioId],
+  );
+
+  const activeVoiceOption = useMemo(
+    () => ADHAN_VOICES.find((v) => v.id === adhanVoice),
+    [adhanVoice],
+  );
+
+  const cachedBuiltinRecord = useMemo(
+    () =>
+      customAdhanAudio.find((a) => a.id === getBuiltinAudioCacheId(adhanVoice)) ?? null,
+    [customAdhanAudio, adhanVoice],
   );
 
   const handleDetectLocation = async () => {
@@ -131,6 +171,49 @@ export const PrayerDhikrSettings: React.FC = () => {
     }
   };
 
+  const handleSaveOffline = async (targetVoice: AdhanVoiceId = adhanVoice, silentIfAlreadySaved = false) => {
+    const voice = ADHAN_VOICES.find((v) => v.id === targetVoice);
+    if (!voice?.supportsOfflineSave) return;
+    if (
+      silentIfAlreadySaved &&
+      customAdhanAudio.some((a) => a.id === getBuiltinAudioCacheId(targetVoice))
+    ) {
+      return;
+    }
+    setSavingOffline(true);
+    try {
+      const saved = await saveBuiltinAdhanLocally(targetVoice);
+      await refreshAdhanAudio();
+      if (saved) {
+        addToast({
+          title: isAr ? 'تم حفظ الأذان محلياً' : 'Adhan saved offline',
+          description: isAr
+            ? `${voice.labelAr} (${(saved.sizeBytes / (1024 * 1024)).toFixed(1)} MB)`
+            : `${voice.labelEn} (${(saved.sizeBytes / (1024 * 1024)).toFixed(1)} MB)`,
+          variant: 'success',
+        });
+      } else {
+        addToast({
+          title: isAr ? 'تعذر حفظ ملف الأذان محلياً' : 'Could not save Adhan offline',
+          description: isAr
+            ? 'تحقق من الاتصال بالإنترنت أو ارفع ملف MP3 من جهازك.'
+            : 'Check your connection or upload a local MP3 file.',
+          variant: 'warning',
+        });
+      }
+    } finally {
+      setSavingOffline(false);
+    }
+  };
+
+  const handleVoiceChange = async (nextVoice: AdhanVoiceId) => {
+    await updatePreferences({ adhanVoice: nextVoice });
+    const voice = ADHAN_VOICES.find((v) => v.id === nextVoice);
+    if (voice?.supportsOfflineSave) {
+      void handleSaveOffline(nextVoice, true);
+    }
+  };
+
   const handlePreview = async () => {
     if (playing) {
       stopAdhan();
@@ -141,12 +224,49 @@ export const PrayerDhikrSettings: React.FC = () => {
       volume: adhanVolume,
       customAudio: activeCustomAudio,
     });
-    if (res.usedFallback) {
+    if (!res.ok && !res.blockedByAutoplay) {
       addToast({
-        title: isAr ? 'تم تشغيل نغمة التنبيه البديلة' : 'Offline chime fallback played',
+        title: isAr ? 'تعذر تشغيل صوت الأذان' : 'Unable to play Adhan audio',
+        description:
+          res.error ??
+          (isAr
+            ? 'تأكد من الاتصال بالإنترنت أو ارفع ملف أذان محلي.'
+            : 'Check your connection or upload a local Adhan MP3.'),
+        variant: 'error',
+      });
+    } else if (res.usedFallback) {
+      addToast({
+        title: isAr ? 'تم تشغيل النسخة الاحتياطية للأذان' : 'Played backup Adhan recording',
         variant: 'info',
       });
+    } else if (res.ok && activeVoiceOption?.supportsOfflineSave) {
+      window.setTimeout(() => void refreshAdhanAudio(), 1500);
     }
+  };
+
+  const handleStartupPreview = async () => {
+    if (startupPlaying) {
+      stopStartupSound();
+      setStartupPlaying(false);
+      return;
+    }
+    if (startupSoundMode === 'off') return;
+    setStartupPlaying(true);
+    const res = await playStartupSound({
+      mode: startupSoundMode,
+      ayahId: startupSoundAyah,
+      volume: startupSoundVolume,
+      preview: true,
+    });
+    if (!res.ok && !res.blockedByAutoplay) {
+      setStartupPlaying(false);
+      addToast({
+        title: isAr ? 'تعذر تشغيل صوت البداية' : 'Unable to play startup sound',
+        variant: 'error',
+      });
+      return;
+    }
+    window.setTimeout(() => setStartupPlaying(false), startupSoundMode === 'chime' ? 1600 : 8000);
   };
 
   return (
@@ -265,6 +385,42 @@ export const PrayerDhikrSettings: React.FC = () => {
               </select>
             </label>
           </div>
+
+          <div className="grid grid-cols-1 gap-2 border-t border-[var(--border-subtle)] pt-3 sm:grid-cols-3">
+            <label className="flex items-center justify-between gap-2 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-card)]/60 px-3 py-2 text-xs cursor-pointer">
+              <span className="text-[var(--text-primary)]">{copy.prayerShowCountdown}</span>
+              <input
+                type="checkbox"
+                checked={prayerShowCountdown}
+                onChange={(e) =>
+                  void updatePreferences({ prayerShowCountdown: e.target.checked })
+                }
+                className="accent-[var(--accent-primary)]"
+              />
+            </label>
+            <label className="flex items-center justify-between gap-2 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-card)]/60 px-3 py-2 text-xs cursor-pointer">
+              <span className="text-[var(--text-primary)]">{copy.prayerShowNextTime}</span>
+              <input
+                type="checkbox"
+                checked={prayerShowNextTime}
+                onChange={(e) =>
+                  void updatePreferences({ prayerShowNextTime: e.target.checked })
+                }
+                className="accent-[var(--accent-primary)]"
+              />
+            </label>
+            <label className="flex items-center justify-between gap-2 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-card)]/60 px-3 py-2 text-xs cursor-pointer">
+              <span className="text-[var(--text-primary)]">{copy.prayerShowAllTimes}</span>
+              <input
+                type="checkbox"
+                checked={prayerShowAllTimes}
+                onChange={(e) =>
+                  void updatePreferences({ prayerShowAllTimes: e.target.checked })
+                }
+                className="accent-[var(--accent-primary)]"
+              />
+            </label>
+          </div>
         </div>
       </div>
 
@@ -292,9 +448,7 @@ export const PrayerDhikrSettings: React.FC = () => {
             <span className="text-[var(--text-secondary)]">{copy.adhanVoiceLabel}</span>
             <select
               value={adhanVoice}
-              onChange={(e) =>
-                void updatePreferences({ adhanVoice: e.target.value as AdhanVoiceId })
-              }
+              onChange={(e) => void handleVoiceChange(e.target.value as AdhanVoiceId)}
               className="mt-1 h-9 w-full rounded-[var(--radius-control)] border border-[var(--border-default)] bg-[var(--bg-card)] px-2.5 text-xs text-[var(--text-primary)]"
             >
               {ADHAN_VOICES.map((v) => (
@@ -332,6 +486,51 @@ export const PrayerDhikrSettings: React.FC = () => {
           </div>
         </div>
 
+        {/* Offline Local Save Status for Makkah & Madinah */}
+        {activeVoiceOption?.supportsOfflineSave && (
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-card)]/60 px-3 py-2 text-xs">
+            <div className="flex items-center gap-2 text-[var(--text-secondary)]">
+              {savingOffline ? (
+                <>
+                  <Loader2 className="h-3.5 w-3.5 animate-spin text-[var(--accent-primary)]" />
+                  <span>
+                    {isAr
+                      ? 'جارٍ تنزيل وحفظ ملف الأذان محلياً في المتصفح...'
+                      : 'Downloading & saving Adhan audio locally...'}
+                  </span>
+                </>
+              ) : cachedBuiltinRecord ? (
+                <>
+                  <CheckCircle2 className="h-3.5 w-3.5 text-[var(--status-success)]" />
+                  <span className="text-[var(--text-primary)]">
+                    {isAr ? 'محفوظ محلياً للعمل دون إنترنت' : 'Saved locally for offline playback'}
+                  </span>
+                  <span className="font-mono text-[10px] text-[var(--text-muted)]">
+                    ({(cachedBuiltinRecord.sizeBytes / (1024 * 1024)).toFixed(1)} MB)
+                  </span>
+                </>
+              ) : (
+                <span>
+                  {isAr
+                    ? 'احفظ هذا الأذان محلياً ليشتغل فوراً وبدون إنترنت.'
+                    : 'Save this Adhan locally for instant offline playback.'}
+                </span>
+              )}
+            </div>
+            {!cachedBuiltinRecord && (
+              <Button
+                size="sm"
+                variant="secondary"
+                disabled={savingOffline}
+                onClick={() => void handleSaveOffline(adhanVoice)}
+              >
+                <Download className="h-3.5 w-3.5" />
+                {isAr ? 'حفظ محلياً' : 'Save Offline'}
+              </Button>
+            )}
+          </div>
+        )}
+
         {/* Custom Adhan Audio Upload */}
         <div className="border-t border-[var(--border-subtle)] pt-3 space-y-2.5">
           <div className="flex flex-wrap items-center justify-between gap-2">
@@ -363,11 +562,11 @@ export const PrayerDhikrSettings: React.FC = () => {
 
           {audioError && <p className="text-xs text-[var(--status-error)]">{audioError}</p>}
 
-          {customAdhanAudio.length === 0 ? (
+          {uploadedCustomAudio.length === 0 ? (
             <p className="text-[11px] text-[var(--text-muted)]">{copy.adhanNoCustomYet}</p>
           ) : (
             <div className="space-y-1.5">
-              {customAdhanAudio.map((item) => {
+              {uploadedCustomAudio.map((item) => {
                 const selected = adhanVoice === 'custom' && customAudioId === item.id;
                 return (
                   <div
@@ -408,6 +607,126 @@ export const PrayerDhikrSettings: React.FC = () => {
             </div>
           )}
         </div>
+      </div>
+
+      {/* Startup Sound on New Tab / Browser Open */}
+      <div className="rounded-xl border border-[var(--border-default)] bg-[var(--bg-secondary)] p-4 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <BellRing className="h-4 w-4 text-[var(--accent-primary)]" />
+            <div>
+              <h3 className="font-display text-sm font-semibold text-[var(--text-primary)]">
+                {isAr ? 'صوت بداية الفتح' : 'Startup Sound'}
+              </h3>
+              <p className="text-[11px] text-[var(--text-muted)]">
+                {isAr
+                  ? 'يعمل تلقائياً عند فتح صفحة جديدة أو تشغيل المتصفح.'
+                  : 'Plays automatically when opening a new tab or starting the browser.'}
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-3 gap-2">
+          {(
+            [
+              {
+                id: 'ayah' as const,
+                label: isAr ? 'آية قرآنية' : 'Quran Ayah',
+                Icon: BookOpen,
+              },
+              {
+                id: 'chime' as const,
+                label: isAr ? 'نغمة بداية' : 'Soft Chime',
+                Icon: Volume2,
+              },
+              {
+                id: 'off' as const,
+                label: isAr ? 'تعطيل' : 'Disabled',
+                Icon: VolumeX,
+              },
+            ] as const
+          ).map(({ id, label, Icon }) => {
+            const active = startupSoundMode === id;
+            return (
+              <button
+                key={id}
+                type="button"
+                onClick={() => void updatePreferences({ startupSoundMode: id })}
+                className={`flex items-center justify-center gap-2 rounded-xl border px-3 py-2.5 text-xs font-medium cursor-pointer transition-all ${
+                  active
+                    ? 'border-[var(--accent-primary)] bg-[var(--accent-primary)]/14 text-[var(--accent-primary)] shadow-sm'
+                    : 'border-[var(--border-default)] bg-[var(--bg-card)]/60 text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                }`}
+              >
+                <Icon className="h-3.5 w-3.5 shrink-0" />
+                <span>{label}</span>
+              </button>
+            );
+          })}
+        </div>
+
+        {startupSoundMode !== 'off' && (
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            {startupSoundMode === 'ayah' && (
+              <label className="text-xs sm:col-span-2">
+                <span className="text-[var(--text-secondary)]">
+                  {isAr ? 'اختر آية البداية' : 'Choose Startup Ayah'}
+                </span>
+                <select
+                  value={startupSoundAyah}
+                  onChange={(e) => void updatePreferences({ startupSoundAyah: e.target.value })}
+                  className="mt-1 h-9 w-full rounded-[var(--radius-control)] border border-[var(--border-default)] bg-[var(--bg-card)] px-2.5 text-xs text-[var(--text-primary)]"
+                >
+                  {STARTUP_AYAHS.map((a) => (
+                    <option key={a.id} value={a.id}>
+                      {isAr ? a.labelAr : a.labelEn}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+
+            <label className="text-xs">
+              <div className="flex items-center justify-between text-[var(--text-secondary)]">
+                <span>{isAr ? 'مستوى صوت البداية' : 'Startup Volume'}</span>
+                <span className="font-mono">{Math.round(startupSoundVolume * 100)}%</span>
+              </div>
+              <input
+                type="range"
+                min={0.1}
+                max={1}
+                step={0.05}
+                value={startupSoundVolume}
+                onChange={(e) =>
+                  void updatePreferences({ startupSoundVolume: Number(e.target.value) })
+                }
+                className="mt-2.5 w-full accent-[var(--accent-primary)]"
+              />
+            </label>
+
+            <div className="flex items-end justify-end">
+              <Button
+                size="sm"
+                variant={startupPlaying ? 'danger' : 'secondary'}
+                onClick={() => void handleStartupPreview()}
+              >
+                {startupPlaying ? (
+                  <Square className="h-3.5 w-3.5 fill-current" />
+                ) : (
+                  <Play className="h-3.5 w-3.5" />
+                )}
+                {startupPlaying
+                  ? isAr
+                    ? 'إيقاف'
+                    : 'Stop'
+                  : isAr
+                    ? 'معاينة الصوت'
+                    : 'Preview Sound'}
+              </Button>
+            </div>
+          </div>
+        )}
       </div>
 
       {/* Quran Verse & Dhikr Customization */}

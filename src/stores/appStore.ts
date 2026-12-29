@@ -117,6 +117,7 @@ interface AppState {
     sizeBytes: number;
   }) => Promise<StoredAudioRecord>;
   deleteCustomAdhanAudio: (id: string) => Promise<void>;
+  refreshAdhanAudio: () => Promise<void>;
   applyRemoteWallpaper: (url: string) => Promise<void>;
   applyLocalWallpaper: (id: string) => Promise<void>;
   applyPresetBackground: (preset: BackgroundPreset) => Promise<void>;
@@ -139,6 +140,7 @@ export function applyPreferencesToDom(prefs: UserPreferences) {
   root.setAttribute('dir', lang === 'ar' ? 'rtl' : 'ltr');
   root.setAttribute('data-theme', prefs.theme);
   root.setAttribute('data-bg-preset', prefs.backgroundPreset ?? 'aurora');
+  root.setAttribute('data-ui-style', prefs.uiStyle ?? 'glass');
 
   const hasPhotoWallpaper =
     (prefs.wallpaperMode === 'remote' && Boolean(prefs.wallpaperUrl)) ||
@@ -153,6 +155,15 @@ export function applyPreferencesToDom(prefs: UserPreferences) {
 
   root.style.setProperty('--accent-primary', prefs.accentColor);
   root.style.setProperty('--card-opacity', String(prefs.cardOpacity));
+  const blurVal = Math.max(0, Math.min(40, Number(prefs.uiBlur ?? 18)));
+  root.style.setProperty('--ui-blur', `${blurVal}px`);
+
+  const fontScaleMap = {
+    sm: '15px',
+    md: '16px',
+    lg: '17px',
+  };
+  root.style.fontSize = fontScaleMap[prefs.uiFontScale ?? 'md'];
 
   const radiusMap = {
     sharp: { card: '6px', control: '4px' },
@@ -603,6 +614,11 @@ export const useAppStore = create<AppState>((set, get) => ({
         adhanCustomAudioId: '',
       });
     }
+  },
+
+  refreshAdhanAudio: async () => {
+    const customAdhanAudio = await adhanAudioRepo.list();
+    set({ customAdhanAudio });
   },
 
   applyRemoteWallpaper: async (url) => {

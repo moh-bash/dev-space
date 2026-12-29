@@ -21,10 +21,13 @@ describe('Local-First Database, Data Integrity & Widget Registry', () => {
     await backupRepo.clearAllLocalData(true);
   });
 
-  it('registers all 20 required widget types with unique IDs', () => {
-    expect(WIDGET_REGISTRY.length).toBe(20);
+  it('registers all 23 required widget types with unique IDs', () => {
+    expect(WIDGET_REGISTRY.length).toBe(23);
     const ids = new Set(WIDGET_REGISTRY.map((w) => w.id));
-    expect(ids.size).toBe(20);
+    expect(ids.size).toBe(23);
+    expect(ids.has('prayer-times')).toBe(true);
+    expect(ids.has('quran-player')).toBe(true);
+    expect(ids.has('github-profile')).toBe(true);
   });
 
   it('creates independent workspaces and persists widget additions, resizes, and settings', async () => {

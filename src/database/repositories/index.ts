@@ -853,6 +853,9 @@ const UserPreferencesSchema = z.object({
   clockFormat24h: z.boolean().optional(),
   homepageSections: z.array(HomepageSectionConfigSchema).optional(),
   prayerEnabled: z.boolean().optional(),
+  prayerShowCountdown: z.boolean().optional(),
+  prayerShowNextTime: z.boolean().optional(),
+  prayerShowAllTimes: z.boolean().optional(),
   prayerLocationMode: z.enum(['manual', 'auto']).optional(),
   prayerCountry: z.string().optional(),
   prayerCity: z.string().optional(),
@@ -868,6 +871,18 @@ const UserPreferencesSchema = z.object({
   dhikrMode: z.enum(['both', 'quran', 'dhikr', 'custom']).optional(),
   dhikrCustomText: z.string().optional(),
   dhikrCustomSource: z.string().optional(),
+  uiStyle: z
+    .enum(['glass', 'blur', 'paper', 'neumorphic', 'candy', 'flat', 'brutal', 'minimal'])
+    .optional(),
+  uiBlur: z.number().min(0).max(40).optional(),
+  uiFontScale: z.enum(['sm', 'md', 'lg']).optional(),
+  quranReciter: z.string().optional(),
+  quranMode: z.enum(['surah', 'page', 'juz']).optional(),
+  quranNumber: z.number().int().min(1).max(604).optional(),
+  githubUsername: z.string().max(64).optional(),
+  startupSoundMode: z.enum(['off', 'chime', 'ayah']).optional(),
+  startupSoundAyah: z.string().max(16).optional(),
+  startupSoundVolume: z.number().min(0).max(1).optional(),
 });
 
 const BackupSchema = z.object({

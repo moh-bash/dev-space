@@ -190,6 +190,22 @@ export interface Translations {
   // Settings Theme / Language quick header
   lightMode: string;
   darkMode: string;
+  // Granular prayer display toggles
+  prayerShowCountdown: string;
+  prayerShowNextTime: string;
+  prayerShowAllTimes: string;
+  // UI surface customization
+  uiSurfaceTitle: string;
+  uiSurfaceDesc: string;
+  uiBlurLabel: string;
+  uiFontScaleLabel: string;
+  uiFontSmall: string;
+  uiFontMedium: string;
+  uiFontLarge: string;
+  uiLivePreview: string;
+  // GitHub profile setting
+  githubProfileLabel: string;
+  githubProfileHint: string;
 }
 
 const EN: Translations = {
@@ -376,6 +392,19 @@ const EN: Translations = {
   welcomeLocationDesc: 'Set your country & city manually or detect automatically.',
   lightMode: 'Light',
   darkMode: 'Dark',
+  prayerShowCountdown: 'Show countdown',
+  prayerShowNextTime: 'Show prayer time',
+  prayerShowAllTimes: 'Show all times row',
+  uiSurfaceTitle: 'UI Design Style',
+  uiSurfaceDesc: 'Apply across cards, dock, prayer bar, and widgets',
+  uiBlurLabel: 'Surface blur intensity',
+  uiFontScaleLabel: 'Text scale',
+  uiFontSmall: 'Compact',
+  uiFontMedium: 'Default',
+  uiFontLarge: 'Large',
+  uiLivePreview: 'Live Preview',
+  githubProfileLabel: 'GitHub Username',
+  githubProfileHint: 'Used by the GitHub Profile plugin to display your stats and repos.',
 };
 
 const AR: Translations = {
@@ -562,6 +591,19 @@ const AR: Translations = {
   welcomeLocationDesc: 'اختر الدولة والمدينة يدوياً أو حدد موقعك تلقائياً.',
   lightMode: 'فاتح',
   darkMode: 'داكن',
+  prayerShowCountdown: 'إظهار الوقت المتبقي',
+  prayerShowNextTime: 'إظهار وقت الصلاة القادمة',
+  prayerShowAllTimes: 'إظهار باقي الأوقات',
+  uiSurfaceTitle: 'نمط تصميم العناصر',
+  uiSurfaceDesc: 'يُطبق فوراً على البطاقات، الشريط السفلي، أوقات الصلاة والويدجت',
+  uiBlurLabel: 'شدة البلور / التغبيش',
+  uiFontScaleLabel: 'حجم الخط العام',
+  uiFontSmall: 'صغير',
+  uiFontMedium: 'قياسي',
+  uiFontLarge: 'كبير',
+  uiLivePreview: 'معاينة مباشرة',
+  githubProfileLabel: 'اسم مستخدم GitHub',
+  githubProfileHint: 'يُستخدم في إضافة الملف الشخصي لـ GitHub لعرض إحصائياتك ومستودعاتك.',
 };
 
 export function t(lang: AppLanguage | undefined): Translations {

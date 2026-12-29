@@ -213,39 +213,78 @@ export function ToastViewport() {
   return (
     <div
       aria-live="polite"
-      className="fixed bottom-4 right-4 z-[60] flex w-[calc(100%-2rem)] max-w-sm flex-col gap-2"
+      className="pointer-events-none fixed bottom-20 sm:bottom-24 end-4 z-[60] flex w-[calc(100%-2rem)] max-w-sm flex-col gap-2.5"
     >
       {toasts.map((t) => {
-        const icon =
-          t.variant === 'success' ? (
-            <CheckCircle2 className="h-4 w-4 text-[var(--status-success)] shrink-0" />
-          ) : t.variant === 'error' ? (
-            <AlertCircle className="h-4 w-4 text-[var(--status-error)] shrink-0" />
-          ) : t.variant === 'warning' ? (
-            <AlertTriangle className="h-4 w-4 text-[var(--status-warning)] shrink-0" />
-          ) : (
-            <Info className="h-4 w-4 text-[var(--accent-primary)] shrink-0" />
-          );
+        const meta =
+          t.variant === 'success'
+            ? {
+                Icon: CheckCircle2,
+                color: 'var(--status-success)',
+                bg: 'bg-[var(--status-success)]/15 text-[var(--status-success)] ring-[var(--status-success)]/25',
+                bar: 'bg-[var(--status-success)]',
+              }
+            : t.variant === 'error'
+              ? {
+                  Icon: AlertCircle,
+                  color: 'var(--status-error)',
+                  bg: 'bg-[var(--status-error)]/15 text-[var(--status-error)] ring-[var(--status-error)]/25',
+                  bar: 'bg-[var(--status-error)]',
+                }
+              : t.variant === 'warning'
+                ? {
+                    Icon: AlertTriangle,
+                    color: 'var(--status-warning)',
+                    bg: 'bg-[var(--status-warning)]/15 text-[var(--status-warning)] ring-[var(--status-warning)]/25',
+                    bar: 'bg-[var(--status-warning)]',
+                  }
+                : {
+                    Icon: Info,
+                    color: 'var(--accent-primary)',
+                    bg: 'bg-[var(--accent-primary)]/15 text-[var(--accent-primary)] ring-[var(--accent-primary)]/25',
+                    bar: 'bg-[var(--accent-primary)]',
+                  };
+
+        const { Icon } = meta;
 
         return (
           <div
             key={t.id}
-            className="flex items-start gap-3 rounded-[var(--radius-card)] border border-[var(--border-default)] bg-[var(--bg-surface)] px-4 py-3 shadow-xl"
+            role="status"
+            className="ds-glass ds-toast-enter pointer-events-auto relative overflow-hidden rounded-2xl shadow-2xl"
           >
-            {icon}
-            <div className="min-w-0 flex-1">
-              <p className="text-sm font-medium text-[var(--text-primary)]">{t.title}</p>
-              {t.description && (
-                <p className="mt-0.5 text-xs text-[var(--text-secondary)] truncate">{t.description}</p>
-              )}
+            <span
+              aria-hidden="true"
+              className={`absolute inset-y-0 start-0 w-1 ${meta.bar}`}
+            />
+            <div className="flex items-start gap-3 px-4 py-3.5 ps-4.5">
+              <div
+                className={`mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full ring-1 ${meta.bg}`}
+              >
+                <Icon className="h-4 w-4" />
+              </div>
+              <div className="min-w-0 flex-1">
+                <p className="text-[13px] font-semibold leading-snug text-[var(--text-primary)]">
+                  {t.title}
+                </p>
+                {t.description && (
+                  <p className="mt-0.5 text-xs leading-relaxed text-[var(--text-secondary)] break-words">
+                    {t.description}
+                  </p>
+                )}
+              </div>
+              <button
+                type="button"
+                onClick={() => dismissToast(t.id)}
+                aria-label="Dismiss notification"
+                className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-[var(--text-muted)] hover:bg-[var(--bg-card)]/70 hover:text-[var(--text-primary)] cursor-pointer transition-colors"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
             </div>
-            <button
-              onClick={() => dismissToast(t.id)}
-              aria-label="Dismiss notification"
-              className="text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer"
-            >
-              <X className="h-3.5 w-3.5" />
-            </button>
+            <div className="h-0.5 w-full bg-[var(--border-subtle)]/50">
+              <div className={`ds-toast-progress h-full w-full ${meta.bar} opacity-80`} />
+            </div>
           </div>
         );
       })}

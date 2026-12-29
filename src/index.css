@@ -24,6 +24,7 @@
   --radius-control: 8px;
   --grid-gap: 16px;
   --card-opacity: 1;
+  --ui-blur: 18px;
   --font-display: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif;
   --font-sans: "DM Sans", -apple-system, BlinkMacSystemFont, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
@@ -206,12 +207,13 @@
   text-shadow: 0 1px 12px rgba(0, 0, 0, 0.5);
 }
 
-/* Frosted glass polish for start page controls */
+/* Global UI surface style system (.ds-glass responds to [data-ui-style]) */
 .ds-glass {
   background-color: color-mix(in srgb, var(--bg-card) 72%, transparent);
-  backdrop-filter: blur(18px) saturate(135%);
-  -webkit-backdrop-filter: blur(18px) saturate(135%);
+  backdrop-filter: blur(var(--ui-blur, 18px)) saturate(135%);
+  -webkit-backdrop-filter: blur(var(--ui-blur, 18px)) saturate(135%);
   border: 1px solid color-mix(in srgb, var(--border-default) 65%, transparent);
+  transition: background-color 200ms ease, border-color 200ms ease, box-shadow 200ms ease, backdrop-filter 200ms ease;
 }
 
 [data-has-wallpaper="true"] .ds-glass {
@@ -222,6 +224,111 @@
 [data-theme="light"][data-has-wallpaper="true"] .ds-glass {
   background-color: rgba(255, 255, 255, 0.68);
   border-color: rgba(15, 23, 42, 0.12);
+}
+
+/* 1. Glass (default frosted glass with subtle specular edge) */
+[data-ui-style="glass"] .ds-glass {
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+}
+[data-theme="light"][data-ui-style="glass"] .ds-glass {
+  box-shadow: 0 8px 28px rgba(15, 23, 42, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.8);
+}
+
+/* 2. Heavy Blur / Acrylic */
+[data-ui-style="blur"] .ds-glass {
+  background-color: color-mix(in srgb, var(--bg-card) 48%, transparent);
+  backdrop-filter: blur(calc(var(--ui-blur, 18px) + 12px)) saturate(185%);
+  -webkit-backdrop-filter: blur(calc(var(--ui-blur, 18px) + 12px)) saturate(185%);
+  border: 1px solid color-mix(in srgb, var(--text-primary) 16%, transparent);
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.22);
+}
+[data-theme="light"][data-ui-style="blur"] .ds-glass {
+  background-color: rgba(255, 255, 255, 0.45);
+  border-color: rgba(15, 23, 42, 0.1);
+  box-shadow: 0 12px 32px rgba(15, 23, 42, 0.1);
+}
+
+/* 3. Paper (warm matte editorial card feel) */
+[data-ui-style="paper"] .ds-glass {
+  background-color: #1A1917;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  border: 1px solid #35322D;
+  box-shadow: 0 3px 0 #0F0E0D, 0 8px 18px rgba(0, 0, 0, 0.24);
+}
+[data-theme="light"][data-ui-style="paper"] .ds-glass {
+  background-color: #FAF6EE;
+  border: 1px solid #DFD6C7;
+  box-shadow: 0 3px 0 #E5DCCD, 0 8px 20px rgba(60, 48, 30, 0.08);
+}
+
+/* 4. Neumorphic (soft extruded dual-shadow UI) */
+[data-ui-style="neumorphic"] .ds-glass {
+  background-color: #131A27;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  border: 1px solid rgba(255, 255, 255, 0.04);
+  box-shadow: 8px 8px 20px rgba(2, 6, 14, 0.65), -6px -6px 16px rgba(36, 50, 74, 0.38);
+}
+[data-theme="light"][data-ui-style="neumorphic"] .ds-glass {
+  background-color: #EDF1F7;
+  border: 1px solid rgba(255, 255, 255, 0.65);
+  box-shadow: 8px 8px 18px rgba(163, 177, 198, 0.5), -6px -6px 16px rgba(255, 255, 255, 0.92);
+}
+
+/* 5. Candy (playful vibrant tinted glow & plump corners) */
+[data-ui-style="candy"] .ds-glass {
+  background: linear-gradient(
+    145deg,
+    color-mix(in srgb, var(--accent-primary) 22%, var(--bg-card)),
+    color-mix(in srgb, var(--accent-secondary) 16%, var(--bg-card))
+  );
+  backdrop-filter: blur(var(--ui-blur, 18px)) saturate(160%);
+  -webkit-backdrop-filter: blur(var(--ui-blur, 18px)) saturate(160%);
+  border: 1.5px solid color-mix(in srgb, var(--accent-primary) 42%, transparent);
+  box-shadow: 0 10px 28px color-mix(in srgb, var(--accent-primary) 20%, rgba(0, 0, 0, 0.25)),
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.22);
+}
+[data-theme="light"][data-ui-style="candy"] .ds-glass {
+  background: linear-gradient(
+    145deg,
+    color-mix(in srgb, var(--accent-primary) 12%, #FFFFFF),
+    color-mix(in srgb, var(--accent-secondary) 10%, #FFFFFF)
+  );
+  border: 1.5px solid color-mix(in srgb, var(--accent-primary) 30%, #FFFFFF);
+  box-shadow: 0 10px 24px color-mix(in srgb, var(--accent-primary) 14%, rgba(15, 23, 42, 0.06)),
+    inset 0 2px 0 rgba(255, 255, 255, 0.9);
+}
+
+/* 6. Flat (clean modern solid cards without shadows or blur) */
+[data-ui-style="flat"] .ds-glass {
+  background-color: var(--bg-card);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  border: 1px solid var(--border-default);
+  box-shadow: none;
+}
+
+/* 7. Neo-Brutal (bold solid borders with crisp offset drop shadow) */
+[data-ui-style="brutal"] .ds-glass {
+  background-color: var(--bg-card);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  border: 2px solid color-mix(in srgb, var(--text-primary) 82%, transparent);
+  box-shadow: 4px 4px 0 color-mix(in srgb, var(--accent-primary) 85%, #000000);
+}
+[data-theme="light"][data-ui-style="brutal"] .ds-glass {
+  border: 2px solid #0F172A;
+  box-shadow: 4px 4px 0 #0F172A;
+}
+
+/* 8. Minimal (ultra-clean hairline framing) */
+[data-ui-style="minimal"] .ds-glass {
+  background-color: color-mix(in srgb, var(--bg-main) 52%, transparent);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  border: 1px solid color-mix(in srgb, var(--border-subtle) 55%, transparent);
+  box-shadow: none;
 }
 
 @keyframes ds-fade-in-up {
@@ -237,6 +344,39 @@
 
 .ds-fade-in {
   animation: ds-fade-in-up 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes ds-toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes ds-toast-progress {
+  from {
+    transform: scaleX(1);
+  }
+  to {
+    transform: scaleX(0);
+  }
+}
+
+.ds-toast-enter {
+  animation: ds-toast-in 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.ds-toast-progress {
+  transform-origin: left center;
+  animation: ds-toast-progress 3600ms linear forwards;
+}
+
+html[dir="rtl"] .ds-toast-progress {
+  transform-origin: right center;
 }
 
 /* Subtle custom scrollbars matching Dark Premium aesthetic */

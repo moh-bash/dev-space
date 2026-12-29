@@ -42,6 +42,9 @@ export const PrayerTimesBar: React.FC = () => {
   const use24h = preferences.clockFormat24h ?? false;
 
   const prayerEnabled = preferences.prayerEnabled ?? true;
+  const showCountdown = preferences.prayerShowCountdown ?? true;
+  const showNextTime = preferences.prayerShowNextTime ?? true;
+  const showAllTimes = preferences.prayerShowAllTimes ?? true;
   const mode = preferences.prayerLocationMode ?? 'manual';
   const country = preferences.prayerCountry || 'Saudi Arabia';
   const city = preferences.prayerCity || 'Makkah';
@@ -73,10 +76,10 @@ export const PrayerTimesBar: React.FC = () => {
   const [playing, setPlaying] = useState(false);
   const lastTriggerRef = useRef<string>('');
 
-  const customAudio = useMemo(
-    () => customAdhanAudio.find((a) => a.id === customAudioId) ?? customAdhanAudio[0] ?? null,
-    [customAdhanAudio, customAudioId],
-  );
+  const customAudio = useMemo(() => {
+    const uploaded = customAdhanAudio.filter((a) => !a.id.startsWith('builtin:'));
+    return uploaded.find((a) => a.id === customAudioId) ?? uploaded[0] ?? null;
+  }, [customAdhanAudio, customAudioId]);
 
   useEffect(() => subscribeAdhanPlaying(setPlaying), []);
 
@@ -155,6 +158,18 @@ export const PrayerTimesBar: React.FC = () => {
 
     const prayerLabel = isAr ? PRAYER_LABELS[match].ar : PRAYER_LABELS[match].en;
     void playAdhan({ voiceId: adhanVoice, volume: adhanVolume, customAudio }).then((res) => {
+      if (!res.ok && !res.blockedByAutoplay) {
+        addToast({
+          title: copy.adhanTimeNow(prayerLabel),
+          description:
+            res.error ??
+            (isAr
+              ? 'تعذر تشغيل ملف الأذان. تحقق من الاتصال أو احفظ الصوت محلياً من الإعدادات.'
+              : 'Unable to play Adhan audio. Check connection or save it locally in Settings.'),
+          variant: 'error',
+        });
+        return;
+      }
       addToast({
         title: copy.adhanTimeNow(prayerLabel),
         description: res.blockedByAutoplay
@@ -197,9 +212,15 @@ export const PrayerTimesBar: React.FC = () => {
       return;
     }
     const res = await playAdhan({ voiceId: adhanVoice, volume: adhanVolume, customAudio });
-    if (res.usedFallback) {
+    if (!res.ok && !res.blockedByAutoplay) {
       addToast({
-        title: isAr ? 'تم تشغيل نغمة التنبيه البديلة' : 'Played offline chime fallback',
+        title: isAr ? 'تعذر تشغيل صوت الأذان' : 'Unable to play Adhan audio',
+        description: res.error,
+        variant: 'error',
+      });
+    } else if (res.usedFallback) {
+      addToast({
+        title: isAr ? 'تم تشغيل النسخة الاحتياطية للأذان' : 'Played backup Adhan recording',
         variant: 'info',
       });
     }
@@ -223,12 +244,22 @@ export const PrayerTimesBar: React.FC = () => {
                 <span className="font-display text-xs sm:text-sm font-bold text-[var(--text-primary)]">
                   {isAr ? PRAYER_LABELS[nextPrayer.key].ar : PRAYER_LABELS[nextPrayer.key].en}
                 </span>
-                <span
-                  dir="ltr"
-                  className="rounded-lg bg-[var(--accent-primary)]/18 px-2 py-0.5 font-mono text-xs font-semibold text-[var(--accent-primary)] tabular-nums"
-                >
-                  {nextPrayer.remainingFormatted}
-                </span>
+                {showNextTime && data && (
+                  <span
+                    dir="ltr"
+                    className="rounded-lg bg-white/[0.06] border border-[var(--border-subtle)] px-2 py-0.5 font-mono text-xs font-medium text-[var(--text-primary)] tabular-nums"
+                  >
+                    {formatPrayerTime(data.timings[nextPrayer.key], use24h, lang)}
+                  </span>
+                )}
+                {showCountdown && (
+                  <span
+                    dir="ltr"
+                    className="rounded-lg bg-[var(--accent-primary)]/18 px-2 py-0.5 font-mono text-xs font-semibold text-[var(--accent-primary)] tabular-nums"
+                  >
+                    {nextPrayer.remainingFormatted}
+                  </span>
+                )}
               </div>
             ) : (
               <span className="text-xs text-[var(--text-secondary)]">
@@ -298,8 +329,8 @@ export const PrayerTimesBar: React.FC = () => {
           </div>
         </div>
 
-        {/* Bottom Row: All 5 Daily Prayers + Sunrise */}
-        {data && (
+        {/* Bottom Row: All 5 Daily Prayers + Sunrise (optional) */}
+        {data && showAllTimes && (
           <div className="grid grid-cols-3 gap-1.5 sm:grid-cols-6">
             {DISPLAY_PRAYERS.map((key) => {
               const isNext = nextPrayer?.key === key;

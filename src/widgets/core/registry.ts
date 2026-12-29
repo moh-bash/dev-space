@@ -9,16 +9,19 @@ import { GitHubReleasesSettingsPanel, GitHubReleasesWidget } from '../developer/
 import { NpmWatcherWidget } from '../developer/NpmWatcherWidget';
 import { PypiExplorerWidget } from '../developer/PypiExplorerWidget';
 import { GitHubSearchWidget } from '../developer/GitHubSearchWidget';
+import { GitHubProfileWidget } from '../developer/GitHubProfileWidget';
 import { HackerNewsWidget } from '../news/HackerNewsWidget';
 import { DevArticlesWidget } from '../news/DevArticlesWidget';
 import { WeatherWidget } from '../information/WeatherWidget';
 import { WorldClockWidget } from '../information/WorldClockWidget';
+import { PrayerTimesWidget } from '../information/PrayerTimesWidget';
 import { DocumentationLinksWidget } from '../resources/DocumentationLinksWidget';
 import { LearningRoadmapsWidget } from '../resources/LearningRoadmapsWidget';
 import { CheatSheetsWidget } from '../resources/CheatSheetsWidget';
 import { DailyGoalsWidget } from '../personal/DailyGoalsWidget';
 import { QuickLinksWidget } from '../personal/QuickLinksWidget';
 import { SavedSnippetsWidget } from '../personal/SavedSnippetsWidget';
+import { QuranPlayerWidget } from '../personal/QuranPlayerWidget';
 
 export const WIDGET_CATEGORY_LABELS: Record<WidgetCategory, string> = {
   productivity: 'Productivity',
@@ -166,6 +169,19 @@ export const WIDGET_REGISTRY: WidgetDefinition<any>[] = [
     component: GitHubSearchWidget,
     usesExternalApi: true,
   },
+  {
+    id: 'github-profile',
+    name: 'GitHub Profile',
+    description: 'Enter any GitHub username to inspect avatar, stats, languages, and recent repos.',
+    category: 'developer',
+    icon: 'User',
+    defaultSize: { w: 2, h: 2 },
+    minSize: { w: 1, h: 1 },
+    maxSize: { w: 2, h: 2 },
+    defaultSettings: { username: '' },
+    component: GitHubProfileWidget,
+    usesExternalApi: true,
+  },
 
   // News
   {
@@ -222,6 +238,19 @@ export const WIDGET_REGISTRY: WidgetDefinition<any>[] = [
       zones: ['America/Los_Angeles', 'America/New_York', 'Europe/London', 'Asia/Tokyo'],
     },
     component: WorldClockWidget,
+  },
+  {
+    id: 'prayer-times',
+    name: 'Prayer Times',
+    description: 'Live AlAdhan prayer countdown, next prayer time, and daily schedule plugin.',
+    category: 'information',
+    icon: 'MoonStar',
+    defaultSize: { w: 1, h: 2 },
+    minSize: { w: 1, h: 1 },
+    maxSize: { w: 2, h: 2 },
+    defaultSettings: { showAll: true, showCountdown: true, showNextTime: true },
+    component: PrayerTimesWidget,
+    usesExternalApi: true,
   },
 
   // Resources
@@ -298,6 +327,19 @@ export const WIDGET_REGISTRY: WidgetDefinition<any>[] = [
     maxSize: { w: 2, h: 2 },
     defaultSettings: {},
     component: SavedSnippetsWidget,
+  },
+  {
+    id: 'quran-player',
+    name: 'Quran Audio Player',
+    description: 'Listen by Surah, Page, or Juz with 12 verified open-source reciters.',
+    category: 'personal',
+    icon: 'Headphones',
+    defaultSize: { w: 2, h: 2 },
+    minSize: { w: 1, h: 1 },
+    maxSize: { w: 2, h: 2 },
+    defaultSettings: { mode: 'surah', number: 1, reciterId: 'ar.alafasy' },
+    component: QuranPlayerWidget,
+    usesExternalApi: true,
   },
 ];
 

@@ -9,8 +9,10 @@ import {
   ADHAN_VOICES,
   MAX_CUSTOM_AUDIO_BYTES,
   getAdhanVoiceLabel,
+  getBuiltinAudioCacheId,
   validateAudioFile,
 } from '@/src/lib/adhanAudio';
+import { STARTUP_AYAHS } from '@/src/lib/startupSound';
 import {
   DHIKR_COLLECTION,
   filterDhikrByMode,
@@ -88,5 +90,21 @@ describe('Prayer Times, Adhan Audio & Dhikr', () => {
     expect(next.id).not.toBe(day1.id);
     expect(getDhikrDisplayText(day1, 'ar').text).toBe(day1.textAr);
     expect(getDhikrDisplayText(day1, 'en').text).toBe(day1.textEn);
+  });
+
+  it('configures real Makkah & Madinah MP3s for offline saving and provides verified startup ayahs', () => {
+    const makkah = ADHAN_VOICES.find((v) => v.id === 'makkah');
+    const madinah = ADHAN_VOICES.find((v) => v.id === 'madinah');
+    expect(makkah?.supportsOfflineSave).toBe(true);
+    expect(madinah?.supportsOfflineSave).toBe(true);
+    expect(makkah?.url).toMatch(/^https:\/\/.+\.mp3$/);
+    expect(makkah?.fallbackUrl).toMatch(/^https:\/\/.+\.mp3$/);
+    expect(madinah?.url).toMatch(/^https:\/\/.+\.mp3$/);
+    expect(madinah?.fallbackUrl).toMatch(/^https:\/\/.+\.mp3$/);
+    expect(getBuiltinAudioCacheId('makkah')).toBe('builtin:makkah');
+    expect(getBuiltinAudioCacheId('madinah')).toBe('builtin:madinah');
+
+    expect(STARTUP_AYAHS).toHaveLength(4);
+    expect(STARTUP_AYAHS.every((a) => /^https:\/\/.+\.mp3$/.test(a.audioUrl))).toBe(true);
   });
 });

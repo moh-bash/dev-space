@@ -4,9 +4,9 @@ import { useAppStore } from '@/src/stores/appStore';
 import { AppShell } from '@/src/components/layout/AppShell';
 import { CommandPalette } from '@/src/components/navigation/CommandPalette';
 import { CustomizeDrawer } from '@/src/features/dashboard/CustomizeDrawer';
-import { WelcomeBrowserPrompt } from '@/src/components/onboarding/WelcomeBrowserPrompt';
 import { ToastViewport } from '@/src/components/ui/Primitives';
 import { OfflineIndicator } from '@/src/components/ui/OfflineBanner';
+import { playStartupSound } from '@/src/lib/startupSound';
 import { MySpaceView } from '@/src/features/dashboard/MySpaceView';
 import { DeveloperHubView } from '@/src/features/developer-hub/DeveloperHubView';
 import { ToolsView } from '@/src/features/tools/ToolsView';
@@ -30,10 +30,20 @@ export default function App() {
   const activeSection = useAppStore((s) => s.activeSection);
   const init = useAppStore((s) => s.init);
   const resetAndRecover = useAppStore((s) => s.resetAndRecover);
+  const preferences = useAppStore((s) => s.preferences);
 
   useEffect(() => {
     void init();
   }, [init]);
+
+  useEffect(() => {
+    if (!initialized) return;
+    void playStartupSound({
+      mode: preferences.startupSoundMode ?? 'chime',
+      ayahId: preferences.startupSoundAyah ?? '1:1',
+      volume: preferences.startupSoundVolume ?? 0.6,
+    });
+  }, [initialized, preferences.startupSoundMode, preferences.startupSoundAyah, preferences.startupSoundVolume]);
 
   if (initError) {
     return (
@@ -100,7 +110,6 @@ export default function App() {
       </AppShell>
       <CommandPalette />
       <CustomizeDrawer />
-      <WelcomeBrowserPrompt />
       <ToastViewport />
       <OfflineIndicator />
     </QueryClientProvider>

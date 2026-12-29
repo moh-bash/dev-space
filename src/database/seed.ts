@@ -57,6 +57,9 @@ export const DEFAULT_PREFERENCES: UserPreferences = {
   clockFormat24h: false,
   homepageSections: DEFAULT_HOMEPAGE_SECTIONS,
   prayerEnabled: true,
+  prayerShowCountdown: true,
+  prayerShowNextTime: true,
+  prayerShowAllTimes: true,
   prayerLocationMode: 'manual',
   prayerCountry: 'Saudi Arabia',
   prayerCity: 'Makkah',
@@ -72,6 +75,16 @@ export const DEFAULT_PREFERENCES: UserPreferences = {
   dhikrMode: 'both',
   dhikrCustomText: '',
   dhikrCustomSource: '',
+  uiStyle: 'glass',
+  uiBlur: 18,
+  uiFontScale: 'md',
+  quranReciter: 'ar.alafasy',
+  quranMode: 'surah',
+  quranNumber: 1,
+  githubUsername: '',
+  startupSoundMode: 'chime',
+  startupSoundAyah: '1:1',
+  startupSoundVolume: 0.6,
 };
 
 export function createDefaultShortcuts(now = Date.now()): ShortcutItem[] {

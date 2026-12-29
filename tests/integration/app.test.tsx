@@ -19,27 +19,11 @@ describe('DevSpace Application Integration', () => {
   it('boots into the Start Page with hero, search bar, Quick Access, Customize drawer, workspace switching, and Command Palette', async () => {
     render(<App />);
 
+    // Start Page renders immediately with NO first-visit modal dialog
     await waitFor(() => {
-      expect(screen.getByRole('dialog')).toBeInTheDocument();
-      expect(screen.getByText(/How would you like to use DevSpace\?/i)).toBeInTheDocument();
-    });
-
-    // Clicking "Add to My Browser" shows hosted URL and no-store New Tab redirect files
-    fireEvent.click(screen.getByRole('button', { name: /Add to My Browser/i }));
-    await waitFor(() => {
-      expect(screen.getByText('https://dev-space-hazel.vercel.app/')).toBeInTheDocument();
-    });
-    fireEvent.click(screen.getByRole('button', { name: /New Tab/i }));
-    expect(screen.getByRole('button', { name: /1\. Download manifest\.json/i })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /2\. Download newtab\.html/i })).toBeInTheDocument();
-
-    // Dismissing saves state in localStorage and reveals the interactive Start Page
-    fireEvent.click(screen.getByRole('button', { name: /Start Using DevSpace/i }));
-    await waitFor(() => {
-      expect(screen.queryByRole('dialog')).toBeNull();
-      expect(localStorage.getItem('devspace.browserPromptSeen')).toBe('configured');
       expect(screen.getByRole('search', { name: /Web search/i })).toBeInTheDocument();
     });
+    expect(screen.queryByRole('dialog')).toBeNull();
 
     // Verify NO traditional top page navbar exists outside <main>; floating start-page dock is used instead
     const headersOutsideMain = Array.from(document.querySelectorAll('header')).filter(
@@ -81,6 +65,7 @@ describe('DevSpace Application Integration', () => {
     await waitFor(() => {
       expect(screen.getByText('Customize Start Page')).toBeInTheDocument();
     });
+    expect(screen.queryByRole('button', { name: /Use DevSpace as Chrome Start Page/i })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: /Close customize drawer/i }));
 
     // Open Settings to switch language to Arabic & verify Prayer & Adhan tab exists

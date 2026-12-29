@@ -11,6 +11,20 @@ export type AppSection =
 
 export type ThemeId = 'dark-premium' | 'midnight-blue' | 'graphite' | 'light';
 
+export type UiSurfaceStyle =
+  | 'glass'
+  | 'blur'
+  | 'paper'
+  | 'neumorphic'
+  | 'candy'
+  | 'flat'
+  | 'brutal'
+  | 'minimal';
+
+export type UiFontScale = 'sm' | 'md' | 'lg';
+
+export type QuranPlayMode = 'surah' | 'page' | 'juz';
+
 export type WorkspaceLayoutMode = 'grid' | 'column' | 'section';
 
 export type WidgetCategory =
@@ -307,6 +321,9 @@ export interface UserPreferences {
   homepageSections?: HomepageSectionConfig[];
   // Prayer times & Adhan
   prayerEnabled?: boolean;
+  prayerShowCountdown?: boolean;
+  prayerShowNextTime?: boolean;
+  prayerShowAllTimes?: boolean;
   prayerLocationMode?: PrayerLocationMode;
   prayerCountry?: string;
   prayerCity?: string;
@@ -323,6 +340,20 @@ export interface UserPreferences {
   dhikrMode?: DhikrMode;
   dhikrCustomText?: string;
   dhikrCustomSource?: string;
+  // Expanded design & surface customization
+  uiStyle?: UiSurfaceStyle;
+  uiBlur?: number;
+  uiFontScale?: UiFontScale;
+  // Quran audio player defaults
+  quranReciter?: string;
+  quranMode?: QuranPlayMode;
+  quranNumber?: number;
+  // GitHub profile plugin default
+  githubUsername?: string;
+  // Startup sound on new tab / browser open
+  startupSoundMode?: 'off' | 'chime' | 'ayah';
+  startupSoundAyah?: string;
+  startupSoundVolume?: number;
 }
 
 export interface CachedResponse {
