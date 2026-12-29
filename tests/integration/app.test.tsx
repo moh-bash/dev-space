@@ -20,6 +20,24 @@ describe('DevSpace Application Integration', () => {
     render(<App />);
 
     await waitFor(() => {
+      expect(screen.getByRole('dialog')).toBeInTheDocument();
+      expect(screen.getByText(/How would you like to use DevSpace\?/i)).toBeInTheDocument();
+    });
+
+    // Clicking "Add to My Browser" shows hosted URL and no-store New Tab redirect files
+    fireEvent.click(screen.getByRole('button', { name: /Add to My Browser/i }));
+    await waitFor(() => {
+      expect(screen.getByText('https://dev-space-hazel.vercel.app/')).toBeInTheDocument();
+    });
+    fireEvent.click(screen.getByRole('button', { name: /New Tab/i }));
+    expect(screen.getByRole('button', { name: /1\. Download manifest\.json/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /2\. Download newtab\.html/i })).toBeInTheDocument();
+
+    // Dismissing saves state in localStorage and reveals the interactive Start Page
+    fireEvent.click(screen.getByRole('button', { name: /Start Using DevSpace/i }));
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).toBeNull();
+      expect(localStorage.getItem('devspace.browserPromptSeen')).toBe('configured');
       expect(screen.getByRole('search', { name: /Web search/i })).toBeInTheDocument();
     });
 
@@ -30,10 +48,26 @@ describe('DevSpace Application Integration', () => {
     expect(headersOutsideMain).toHaveLength(0);
     expect(screen.getByRole('navigation', { name: /Start page dock/i })).toBeInTheDocument();
 
-    // Quick Access default developer shortcuts render
+    // Quick Access default developer shortcuts start collapsed to 1 clean row (6 items)
     expect(screen.getByText('GitHub')).toBeInTheDocument();
     expect(screen.getByText('Vercel')).toBeInTheDocument();
     expect(screen.getByText('MDN')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Show all \(12\)/i })).toBeInTheDocument();
+    expect(screen.queryByText('Figma')).not.toBeInTheDocument();
+
+    // Language & Theme toggles are moved inside Settings (not floating on start page)
+    expect(screen.queryByRole('button', { name: /Switch to Arabic/i })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Switch to light theme/i })).toBeNull();
+
+    // Expand Quick Access to show all 12 shortcuts, then collapse back
+    fireEvent.click(screen.getByRole('button', { name: /Show all \(12\)/i }));
+    await waitFor(() => {
+      expect(screen.getByText('Figma')).toBeInTheDocument();
+    });
+    fireEvent.click(screen.getByRole('button', { name: /^Collapse$/i }));
+    await waitFor(() => {
+      expect(screen.queryByText('Figma')).not.toBeInTheDocument();
+    });
 
     // Subtle tip banner can be dismissed
     expect(screen.getByText(/upload a local wallpaper/i)).toBeInTheDocument();
@@ -49,7 +83,11 @@ describe('DevSpace Application Integration', () => {
     });
     fireEvent.click(screen.getByRole('button', { name: /Close customize drawer/i }));
 
-    // Switch language to Arabic and confirm RTL layout + Arabic dock label
+    // Open Settings to switch language to Arabic & verify Prayer & Adhan tab exists
+    fireEvent.click(screen.getByRole('button', { name: /^Settings$/i }));
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: /Prayer & Adhan/i })).toBeInTheDocument();
+    });
     fireEvent.click(screen.getByRole('button', { name: /Switch to Arabic/i }));
     await waitFor(() => {
       expect(document.documentElement.dir).toBe('rtl');
@@ -57,10 +95,14 @@ describe('DevSpace Application Integration', () => {
       expect(screen.getByRole('button', { name: 'البداية' })).toBeInTheDocument();
     });
 
-    // Switch back to English before checking English labels
+    // Switch back to English and return to Start Page
     fireEvent.click(screen.getByRole('button', { name: /Switch to English/i }));
     await waitFor(() => {
       expect(document.documentElement.dir).toBe('ltr');
+    });
+    fireEvent.click(screen.getByRole('button', { name: /^Start$/i }));
+    await waitFor(() => {
+      expect(screen.getByRole('search', { name: /Web search/i })).toBeInTheDocument();
     });
 
     // Switch to Learning workspace in widgets section

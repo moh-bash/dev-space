@@ -4,9 +4,12 @@ import {
   Chrome,
   Copy,
   Download,
+  Languages,
+  Moon,
   RotateCcw,
   Shield,
   SlidersHorizontal,
+  Sun,
   Trash2,
   Upload,
 } from 'lucide-react';
@@ -20,7 +23,13 @@ import { useAppStore } from '@/src/stores/appStore';
 import { getAllSearchEngines, type CustomSearchEngine } from '@/src/lib/searchEngines';
 import { CustomEnginesModal } from '@/src/components/search/CustomEnginesModal';
 import { WallpaperPicker } from '@/src/components/wallpaper/WallpaperPicker';
-import { downloadChromeManifestJson } from '@/src/lib/chromeExtension';
+import { PrayerDhikrSettings } from './PrayerDhikrSettings';
+import {
+  DEVSPACE_PUBLIC_URL,
+  downloadChromeManifestJson,
+  downloadChromeRedirectHtml,
+  downloadChromeRedirectManifestJson,
+} from '@/src/lib/chromeExtension';
 import { t } from '@/src/lib/i18n';
 import { Button, ConfirmDialog, Input } from '@/src/components/ui/Primitives';
 import { PWAInstallButton } from '@/src/components/ui/PWAInstallButton';
@@ -28,6 +37,7 @@ import type { ThemeId } from '@/src/types';
 
 type SettingsTab =
   | 'start-page'
+  | 'prayer'
   | 'chrome'
   | 'appearance'
   | 'general'
@@ -61,13 +71,34 @@ export const SettingsView: React.FC = () => {
     init,
     addToast,
     customSearchEngines,
+    settingsTab,
     setCustomizeDrawerOpen,
+    setBrowserPromptOpen,
   } = useAppStore();
   const lang = preferences.language ?? 'en';
+  const isAr = lang === 'ar';
+  const isLight = preferences.theme === 'light';
   const copy = t(lang);
-  const [tab, setTab] = useState<SettingsTab>('start-page');
+  const [tab, setTab] = useState<SettingsTab>(() =>
+    (['start-page', 'prayer', 'chrome', 'appearance', 'general', 'workspace', 'storage', 'backup', 'shortcuts', 'privacy', 'about'].includes(
+      settingsTab,
+    )
+      ? (settingsTab as SettingsTab)
+      : 'start-page'),
+  );
   const [manageEnginesOpen, setManageEnginesOpen] = useState(false);
   const [copiedUrl, setCopiedUrl] = useState(false);
+
+  useEffect(() => {
+    if (
+      settingsTab &&
+      ['start-page', 'prayer', 'chrome', 'appearance', 'general', 'workspace', 'storage', 'backup', 'shortcuts', 'privacy', 'about'].includes(
+        settingsTab,
+      )
+    ) {
+      setTab(settingsTab as SettingsTab);
+    }
+  }, [settingsTab]);
 
   const [counts, setCounts] = useState({
     workspaces: 0,
@@ -183,11 +214,77 @@ export const SettingsView: React.FC = () => {
 
   return (
     <div className="space-y-5">
-      <div>
-        <h1 className="font-display text-xl font-bold text-[var(--text-primary)]">Settings</h1>
-        <p className="mt-0.5 text-sm text-[var(--text-secondary)]">
-          Customize appearance, workspace behavior, local storage, and backups.
-        </p>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="font-display text-xl font-bold text-[var(--text-primary)]">
+            {isAr ? 'الإعدادات' : 'Settings'}
+          </h1>
+          <p className="mt-0.5 text-sm text-[var(--text-secondary)]">
+            {isAr
+              ? 'خصص اللغة، المظهر، الخلفيات، أوقات الصلاة والأذان، والنسخ الاحتياطي.'
+              : 'Customize language, theme, wallpapers, prayer times & Adhan, and backups.'}
+          </p>
+        </div>
+
+        {/* Language & Light/Dark Theme Toggles (moved inside Settings) */}
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="flex items-center gap-1 rounded-xl border border-[var(--border-default)] bg-[var(--bg-card)] p-1">
+            <button
+              type="button"
+              onClick={() => void setLanguage('en')}
+              aria-label="Switch to English"
+              className={`inline-flex h-8 items-center gap-1 rounded-lg px-2.5 text-xs font-medium cursor-pointer transition-colors ${
+                !isAr
+                  ? 'bg-[var(--accent-primary)] text-white shadow-sm'
+                  : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+              }`}
+            >
+              <Languages className="h-3.5 w-3.5" />
+              EN
+            </button>
+            <button
+              type="button"
+              onClick={() => void setLanguage('ar')}
+              aria-label="Switch to Arabic"
+              className={`inline-flex h-8 items-center gap-1 rounded-lg px-2.5 text-xs font-medium cursor-pointer transition-colors ${
+                isAr
+                  ? 'bg-[var(--accent-primary)] text-white shadow-sm'
+                  : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+              }`}
+            >
+              العربية
+            </button>
+          </div>
+
+          <div className="flex items-center gap-1 rounded-xl border border-[var(--border-default)] bg-[var(--bg-card)] p-1">
+            <button
+              type="button"
+              onClick={() => void updatePreferences({ theme: 'dark-premium' })}
+              aria-label={copy.switchThemeDark}
+              className={`inline-flex h-8 items-center gap-1 rounded-lg px-2.5 text-xs font-medium cursor-pointer transition-colors ${
+                !isLight
+                  ? 'bg-[var(--accent-primary)] text-white shadow-sm'
+                  : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+              }`}
+            >
+              <Moon className="h-3.5 w-3.5" />
+              {copy.darkMode}
+            </button>
+            <button
+              type="button"
+              onClick={() => void updatePreferences({ theme: 'light' })}
+              aria-label={copy.switchThemeLight}
+              className={`inline-flex h-8 items-center gap-1 rounded-lg px-2.5 text-xs font-medium cursor-pointer transition-colors ${
+                isLight
+                  ? 'bg-[var(--accent-primary)] text-white shadow-sm'
+                  : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+              }`}
+            >
+              <Sun className="h-3.5 w-3.5" />
+              {copy.lightMode}
+            </button>
+          </div>
+        </div>
       </div>
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-4">
@@ -195,6 +292,7 @@ export const SettingsView: React.FC = () => {
           {(
             [
               { id: 'start-page', label: lang === 'ar' ? 'صفحة البداية والخلفيات' : 'Start Page & Wallpapers' },
+              { id: 'prayer', label: copy.prayerTabLabel },
               { id: 'chrome', label: copy.chromeTabLabel },
               { id: 'appearance', label: lang === 'ar' ? 'المظهر' : 'Appearance' },
               { id: 'general', label: lang === 'ar' ? 'عام والواجهات' : 'General & APIs' },
@@ -222,20 +320,26 @@ export const SettingsView: React.FC = () => {
         </nav>
 
         <div className="lg:col-span-3 rounded-[var(--radius-card)] border border-[var(--border-default)] bg-[var(--bg-card)]/90 backdrop-blur-md p-5 space-y-6">
+          {tab === 'prayer' && <PrayerDhikrSettings />}
           {tab === 'chrome' && (
             <div className="space-y-5">
-              <div className="flex items-start gap-3">
-                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--accent-primary)]/15 text-[var(--accent-primary)]">
-                  <Chrome className="h-5 w-5" />
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div className="flex items-start gap-3">
+                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--accent-primary)]/15 text-[var(--accent-primary)]">
+                    <Chrome className="h-5 w-5" />
+                  </div>
+                  <div>
+                    <h2 className="font-display text-base font-semibold text-[var(--text-primary)]">
+                      {copy.chromeTitle}
+                    </h2>
+                    <p className="mt-1 text-xs leading-relaxed text-[var(--text-secondary)]">
+                      {copy.chromeDesc}
+                    </p>
+                  </div>
                 </div>
-                <div>
-                  <h2 className="font-display text-base font-semibold text-[var(--text-primary)]">
-                    {copy.chromeTitle}
-                  </h2>
-                  <p className="mt-1 text-xs leading-relaxed text-[var(--text-secondary)]">
-                    {copy.chromeDesc}
-                  </p>
-                </div>
+                <Button size="sm" variant="secondary" onClick={() => setBrowserPromptOpen(true)}>
+                  {copy.chromeOpenSetupGuide}
+                </Button>
               </div>
 
               <div className="rounded-xl border border-[var(--border-default)] bg-[var(--bg-secondary)] p-4 space-y-3">
@@ -248,18 +352,18 @@ export const SettingsView: React.FC = () => {
                 <div className="flex flex-wrap items-center gap-2">
                   <Input
                     readOnly
-                    value={typeof window !== 'undefined' ? window.location.origin : ''}
+                    value={DEVSPACE_PUBLIC_URL}
+                    dir="ltr"
                     className="h-8 flex-1 min-w-[200px] font-mono text-xs"
                   />
                   <Button
                     size="sm"
                     variant="primary"
                     onClick={() => {
-                      const url = typeof window !== 'undefined' ? window.location.origin : '';
-                      void navigator.clipboard?.writeText(url);
+                      void navigator.clipboard?.writeText(DEVSPACE_PUBLIC_URL);
                       setCopiedUrl(true);
                       window.setTimeout(() => setCopiedUrl(false), 1800);
-                      addToast({ title: copy.chromeCopied, variant: 'success' });
+                      addToast({ title: copy.chromeCopied, description: DEVSPACE_PUBLIC_URL, variant: 'success' });
                     }}
                   >
                     {copiedUrl ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
@@ -280,7 +384,60 @@ export const SettingsView: React.FC = () => {
 
               <div className="rounded-xl border border-[var(--border-default)] bg-[var(--bg-secondary)] p-4 space-y-3">
                 <h3 className="font-display text-sm font-semibold text-[var(--text-primary)]">
-                  {copy.chromeStep2Title}
+                  {lang === 'ar'
+                    ? 'الخيار 2 — تبويب جديد في كروم بدون متجر كروم (إضافة محلية من ملفين)'
+                    : 'Option 2 — Chrome New Tab Without Chrome Web Store (2-File Local Extension)'}
+                </h3>
+                <p className="text-xs leading-relaxed text-[var(--text-secondary)]">
+                  {copy.welcomeRedirectDesc}
+                </p>
+                <div className="flex flex-wrap items-center gap-2">
+                  <Button
+                    size="sm"
+                    variant="primary"
+                    onClick={() => {
+                      downloadChromeRedirectManifestJson();
+                      addToast({
+                        title: lang === 'ar' ? 'تم تحميل manifest.json' : 'manifest.json downloaded',
+                        variant: 'success',
+                      });
+                    }}
+                  >
+                    <Download className="h-3.5 w-3.5" />
+                    {copy.chromeDownloadRedirectManifest}
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    onClick={() => {
+                      downloadChromeRedirectHtml(DEVSPACE_PUBLIC_URL);
+                      addToast({
+                        title: lang === 'ar' ? 'تم تحميل newtab.html' : 'newtab.html downloaded',
+                        variant: 'success',
+                      });
+                    }}
+                  >
+                    <Download className="h-3.5 w-3.5" />
+                    {copy.chromeDownloadRedirectHtml}
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    onClick={() => {
+                      void navigator.clipboard?.writeText('chrome://extensions');
+                      addToast({ title: copy.chromeCopied, description: 'chrome://extensions', variant: 'info' });
+                    }}
+                  >
+                    {copy.chromeSettingsExtensions}
+                  </Button>
+                </div>
+              </div>
+
+              <div className="rounded-xl border border-[var(--border-default)] bg-[var(--bg-secondary)] p-4 space-y-3">
+                <h3 className="font-display text-sm font-semibold text-[var(--text-primary)]">
+                  {lang === 'ar'
+                    ? 'الخيار 3 — نسخة كاملة دون إنترنت (dist/)'
+                    : 'Option 3 — Full Self-Hosted Offline Extension (dist/)'}
                 </h3>
                 <p className="text-xs leading-relaxed text-[var(--text-secondary)]">
                   {copy.chromeStep2Desc}
@@ -288,7 +445,7 @@ export const SettingsView: React.FC = () => {
                 <div className="flex flex-wrap items-center gap-2">
                   <Button
                     size="sm"
-                    variant="primary"
+                    variant="secondary"
                     onClick={() => {
                       downloadChromeManifestJson();
                       addToast({

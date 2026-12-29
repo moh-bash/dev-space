@@ -9,14 +9,11 @@ import {
   Compass,
   Grid,
   Home,
-  Languages,
-  Moon,
   RefreshCw,
   Search,
   Settings,
   Shuffle,
   SlidersHorizontal,
-  Sun,
   Terminal,
   Wrench,
 } from 'lucide-react';
@@ -33,8 +30,6 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
     activeSection,
     setSection,
     preferences,
-    updatePreferences,
-    setLanguage,
     shuffleFreeWallpaper,
     workspaces,
     activeWorkspaceId,
@@ -51,7 +46,6 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
   const lang = preferences.language ?? 'en';
   const copy = t(lang);
   const isAr = lang === 'ar';
-  const isLight = preferences.theme === 'light';
   const isStartPage = activeSection === 'my-space';
   const activeWs = workspaces.find((w) => w.id === activeWorkspaceId);
 
@@ -67,14 +61,6 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
     { id: 'library', label: copy.navLibrary, Icon: Bookmark },
     { id: 'widget-studio', label: copy.navStudio, Icon: Grid },
   ];
-
-  const handleThemeToggle = () => {
-    void updatePreferences({ theme: isLight ? 'dark-premium' : 'light' });
-  };
-
-  const handleLanguageToggle = () => {
-    void setLanguage(isAr ? 'en' : 'ar');
-  };
 
   const BackIcon = isAr ? ArrowRight : ArrowLeft;
 
@@ -170,27 +156,6 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
 
           <button
             type="button"
-            onClick={handleLanguageToggle}
-            title={copy.switchLanguage}
-            aria-label={copy.switchLanguage}
-            className="ds-glass flex h-9 min-w-[36px] items-center justify-center gap-1 rounded-full px-2.5 text-xs font-semibold text-[var(--text-primary)] opacity-80 hover:opacity-100 cursor-pointer transition-all shadow-sm"
-          >
-            <Languages className="h-3.5 w-3.5" />
-            <span>{isAr ? 'EN' : 'ع'}</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={handleThemeToggle}
-            title={isLight ? copy.switchThemeDark : copy.switchThemeLight}
-            aria-label={isLight ? copy.switchThemeDark : copy.switchThemeLight}
-            className="ds-glass flex h-9 w-9 items-center justify-center rounded-full text-[var(--text-primary)] opacity-80 hover:opacity-100 cursor-pointer transition-all shadow-sm"
-          >
-            {isLight ? <Moon className="h-4 w-4" /> : <Sun className="h-4 w-4" />}
-          </button>
-
-          <button
-            type="button"
             onClick={() => setCustomizeDrawerOpen(true)}
             title={copy.customize}
             aria-label="Customize start page"
@@ -224,8 +189,8 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
 
       {/* Main Content */}
       <main
-        className={`relative z-10 flex-1 px-4 sm:px-6 pb-24 ${
-          isStartPage ? 'pt-14 sm:pt-16' : 'pt-16 sm:pt-20'
+        className={`relative z-10 flex-1 px-4 sm:px-6 pb-32 ${
+          isStartPage ? 'pt-12 sm:pt-14' : 'pt-16 sm:pt-20'
         }`}
       >
         <div className="mx-auto max-w-[1440px] ds-fade-in">{children}</div>

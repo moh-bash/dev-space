@@ -116,6 +116,80 @@ export interface Translations {
   chromeCopied: string;
   chromeDownloadManifest: string;
   chromeSettingsStartup: string;
+  chromeSettingsExtensions: string;
+  chromeDownloadRedirectManifest: string;
+  chromeDownloadRedirectHtml: string;
+  chromeOpenSetupGuide: string;
+  // First-visit prompt
+  welcomeTitle: string;
+  welcomeDesc: string;
+  welcomeAddToBrowser: string;
+  welcomeAddToBrowserHint: string;
+  welcomeTryHere: string;
+  welcomeTryHereHint: string;
+  welcomeNoStoreNote: string;
+  welcomeGuideTitle: string;
+  welcomeGuideBack: string;
+  welcomeStartUsing: string;
+  welcomeTabStartPage: string;
+  welcomeTabNewTab: string;
+  welcomeRedirectDesc: string;
+  welcomeRedirectSteps: string[];
+  welcomeStartSteps: string[];
+  // Quick Access collapse
+  collapseShortcuts: string;
+  expandShortcuts: (count: number) => string;
+  // Prayer Times & Adhan
+  prayerTabLabel: string;
+  prayerNextLabel: string;
+  prayerRemainingLabel: string;
+  prayerMethodLabel: string;
+  prayerSchoolLabel: string;
+  prayerSchoolStandard: string;
+  prayerSchoolHanafi: string;
+  prayerCountryLabel: string;
+  prayerCityLabel: string;
+  prayerDetectLocation: string;
+  prayerDetecting: string;
+  prayerShowOnStart: string;
+  prayerSourceNote: string;
+  prayerOfflineFallback: string;
+  prayerChangeLocation: string;
+  adhanTitle: string;
+  adhanEnableToggle: string;
+  adhanVoiceLabel: string;
+  adhanVolumeLabel: string;
+  adhanTestPlay: string;
+  adhanStop: string;
+  adhanUploadCustom: string;
+  adhanUploadHint: string;
+  adhanNoCustomYet: string;
+  adhanTimeNow: (prayerName: string) => string;
+  // Dhikr / Quran Verse
+  secDhikrTitle: string;
+  secDhikrDesc: string;
+  secPrayerTitle: string;
+  secPrayerDesc: string;
+  dhikrSettingsTitle: string;
+  dhikrShowToggle: string;
+  dhikrModeLabel: string;
+  dhikrModeBoth: string;
+  dhikrModeQuran: string;
+  dhikrModeDhikr: string;
+  dhikrModeCustom: string;
+  dhikrCustomTextLabel: string;
+  dhikrCustomTextPlaceholder: string;
+  dhikrCustomSourceLabel: string;
+  dhikrCustomSourcePlaceholder: string;
+  dhikrNext: string;
+  dhikrCopy: string;
+  dhikrCopied: string;
+  // Welcome prompt prayer location
+  welcomeLocationTitle: string;
+  welcomeLocationDesc: string;
+  // Settings Theme / Language quick header
+  lightMode: string;
+  darkMode: string;
 }
 
 const EN: Translations = {
@@ -225,6 +299,83 @@ const EN: Translations = {
   chromeCopied: 'Copied!',
   chromeDownloadManifest: 'Download manifest.json',
   chromeSettingsStartup: 'Copy chrome://settings/onStartup',
+  chromeSettingsExtensions: 'Copy chrome://extensions',
+  chromeDownloadRedirectManifest: '1. Download manifest.json',
+  chromeDownloadRedirectHtml: '2. Download newtab.html',
+  chromeOpenSetupGuide: 'Open browser setup prompt',
+  welcomeTitle: 'How would you like to use DevSpace?',
+  welcomeDesc:
+    'Add DevSpace directly to your browser as your start page or New Tab — no Chrome Web Store needed — or explore it right here on the website.',
+  welcomeAddToBrowser: 'Add to My Browser',
+  welcomeAddToBrowserHint: 'Start page or New Tab (no Web Store required)',
+  welcomeTryHere: 'Try It on the Website',
+  welcomeTryHereHint: 'Explore DevSpace right now in this tab',
+  welcomeNoStoreNote: 'Works without publishing to the Chrome Web Store',
+  welcomeGuideTitle: 'Set Up DevSpace in Your Browser',
+  welcomeGuideBack: 'Back',
+  welcomeStartUsing: 'Start Using DevSpace',
+  welcomeTabStartPage: 'Start Page (Easiest)',
+  welcomeTabNewTab: 'New Tab (+ Button)',
+  welcomeRedirectDesc:
+    'Download these 2 tiny files into one folder (e.g. devspace-tab), open chrome://extensions, enable Developer mode, and click Load unpacked — no Chrome Web Store required.',
+  welcomeStartSteps: [
+    'Open chrome://settings/onStartup (works in Chrome, Edge & Brave).',
+    'Select "Open a specific page or set of pages" and add the DevSpace URL above.',
+  ],
+  welcomeRedirectSteps: [
+    'Download both manifest.json and newtab.html into a single empty folder.',
+    'Open chrome://extensions and turn on Developer mode (top corner).',
+    'Click "Load unpacked" and choose that folder — every new tab now opens DevSpace!',
+  ],
+  collapseShortcuts: 'Collapse',
+  expandShortcuts: (n) => `Show all (${n})`,
+  prayerTabLabel: 'Prayer & Adhan',
+  prayerNextLabel: 'Next prayer',
+  prayerRemainingLabel: 'in',
+  prayerMethodLabel: 'Calculation method',
+  prayerSchoolLabel: 'Asr juristic school',
+  prayerSchoolStandard: 'Standard (Shafi, Maliki, Hanbali)',
+  prayerSchoolHanafi: 'Hanafi',
+  prayerCountryLabel: 'Country',
+  prayerCityLabel: 'City',
+  prayerDetectLocation: 'Auto-detect location',
+  prayerDetecting: 'Detecting...',
+  prayerShowOnStart: 'Show Prayer Times bar on Start Page',
+  prayerSourceNote: 'Calculated via trusted AlAdhan API with daily offline cache.',
+  prayerOfflineFallback: 'Unable to fetch prayer times right now. Check connection or location.',
+  prayerChangeLocation: 'Change location',
+  adhanTitle: 'Adhan Notification & Sound',
+  adhanEnableToggle: 'Play Adhan when prayer time arrives',
+  adhanVoiceLabel: 'Adhan voice',
+  adhanVolumeLabel: 'Adhan volume',
+  adhanTestPlay: 'Preview sound',
+  adhanStop: 'Stop',
+  adhanUploadCustom: 'Upload custom audio file',
+  adhanUploadHint: 'MP3, WAV, OGG, M4A up to 8 MB · Saved locally in IndexedDB',
+  adhanNoCustomYet: 'No custom audio uploaded yet.',
+  adhanTimeNow: (name) => `It is time for ${name} prayer`,
+  secDhikrTitle: 'Quran Verse / Dhikr',
+  secDhikrDesc: 'Daily verse or remembrance with custom text option',
+  secPrayerTitle: 'Prayer Times & Countdown',
+  secPrayerDesc: 'Live AlAdhan timings, countdown & Adhan alerts',
+  dhikrSettingsTitle: 'Quran Verse / Dhikr',
+  dhikrShowToggle: 'Show verse / dhikr on Start Page',
+  dhikrModeLabel: 'Content source',
+  dhikrModeBoth: 'Quran & Adhkar',
+  dhikrModeQuran: 'Quran verses only',
+  dhikrModeDhikr: 'Adhkar only',
+  dhikrModeCustom: 'Custom text',
+  dhikrCustomTextLabel: 'Custom verse or remembrance',
+  dhikrCustomTextPlaceholder: 'Write your own verse, dhikr, or daily reminder...',
+  dhikrCustomSourceLabel: 'Source / reference (optional)',
+  dhikrCustomSourcePlaceholder: 'e.g. Surah Ash-Sharh 94:5',
+  dhikrNext: 'Next',
+  dhikrCopy: 'Copy',
+  dhikrCopied: 'Copied',
+  welcomeLocationTitle: 'Prayer times location (optional)',
+  welcomeLocationDesc: 'Set your country & city manually or detect automatically.',
+  lightMode: 'Light',
+  darkMode: 'Dark',
 };
 
 const AR: Translations = {
@@ -334,6 +485,83 @@ const AR: Translations = {
   chromeCopied: 'تم النسخ!',
   chromeDownloadManifest: 'تحميل manifest.json',
   chromeSettingsStartup: 'نسخ رابط إعدادات كروم',
+  chromeSettingsExtensions: 'نسخ chrome://extensions',
+  chromeDownloadRedirectManifest: '1. تحميل manifest.json',
+  chromeDownloadRedirectHtml: '2. تحميل newtab.html',
+  chromeOpenSetupGuide: 'إظهار دليل الإضافة للمتصفح',
+  welcomeTitle: 'كيف تود استخدام DevSpace؟',
+  welcomeDesc:
+    'هل تريد إضافة الصفحة مباشرة إلى متصفحك كصفحة بدء أو تبويب جديد (بدون متجر كروم)، أم تجربتها الآن من خلال الموقع؟',
+  welcomeAddToBrowser: 'إضافتها إلى متصفحي',
+  welcomeAddToBrowserHint: 'كصفحة بدء أو تبويب جديد دون متجر كروم',
+  welcomeTryHere: 'تجربتها من خلال الموقع',
+  welcomeTryHereHint: 'ابدأ استكشاف DevSpace مباشرة في هذا التبويب',
+  welcomeNoStoreNote: 'تعمل بدون نشرها في متجر كروم',
+  welcomeGuideTitle: 'إعداد DevSpace في متصفحك',
+  welcomeGuideBack: 'رجوع',
+  welcomeStartUsing: 'ابدأ استخدام DevSpace',
+  welcomeTabStartPage: 'صفحة البدء (الأسهل)',
+  welcomeTabNewTab: 'تبويب جديد (زر +)',
+  welcomeRedirectDesc:
+    'حمّل هذين الملفين الصغيرين في مجلد واحد (مثل devspace-tab)، ثم افتح chrome://extensions وفعّل وضع المطور واضغط «تحميل إضافة غير محزومة» — بدون الحاجة لمتجر كروم.',
+  welcomeStartSteps: [
+    'افتح chrome://settings/onStartup (يعمل في Chrome وEdge وBrave).',
+    'اختر «فتح صفحة معينة أو مجموعة من الصفحات» والصق رابط DevSpace أعلاه.',
+  ],
+  welcomeRedirectSteps: [
+    'حمّل ملفي manifest.json وnewtab.html وضعهما معاً داخل مجلد واحد فارغ.',
+    'افتح chrome://extensions وفعّل خيار «وضع المطور» (Developer mode).',
+    'اضغط «تحميل إضافة غير محزومة» (Load unpacked) واختر المجلد — سيفتح كل تبويب جديد على DevSpace!',
+  ],
+  collapseShortcuts: 'طي الصف',
+  expandShortcuts: (n) => `عرض الكل (${n})`,
+  prayerTabLabel: 'أوقات الصلاة والأذان',
+  prayerNextLabel: 'الصلاة القادمة',
+  prayerRemainingLabel: 'المتبقي',
+  prayerMethodLabel: 'طريقة الحساب',
+  prayerSchoolLabel: 'مذهب صلاة العصر',
+  prayerSchoolStandard: 'الجمهور (الشافعي، المالكي، الحنبلي)',
+  prayerSchoolHanafi: 'الحنفي',
+  prayerCountryLabel: 'الدولة',
+  prayerCityLabel: 'المدينة',
+  prayerDetectLocation: 'تحديد الموقع تلقائياً',
+  prayerDetecting: 'جارٍ التحديد...',
+  prayerShowOnStart: 'إظهار شريط أوقات الصلاة في صفحة البداية',
+  prayerSourceNote: 'يعتمد على مصدر AlAdhan الموثوق مع حفظ يومي للعمل دون إنترنت.',
+  prayerOfflineFallback: 'تعذر تحديث أوقات الصلاة حالياً. تحقق من الاتصال أو اسم المدينة.',
+  prayerChangeLocation: 'تغيير الموقع',
+  adhanTitle: 'تنبيه وصوت الأذان',
+  adhanEnableToggle: 'تشغيل الأذان تلقائياً عند دخول وقت الصلاة',
+  adhanVoiceLabel: 'صوت الأذان',
+  adhanVolumeLabel: 'مستوى الصوت',
+  adhanTestPlay: 'تجربة الصوت',
+  adhanStop: 'إيقاف',
+  adhanUploadCustom: 'رفع ملف صوتي مخصص',
+  adhanUploadHint: 'MP3 أو WAV أو OGG أو M4A حتى 8 ميجابايت · يُحفظ محلياً',
+  adhanNoCustomYet: 'لم يتم رفع صوت مخصص بعد.',
+  adhanTimeNow: (name) => `حان الآن موعد صلاة ${name}`,
+  secDhikrTitle: 'آية قرآنية أو ذكر',
+  secDhikrDesc: 'آية أو ذكر متجدد مع إمكانية التخصيص الكامل',
+  secPrayerTitle: 'أوقات الصلاة والعداد',
+  secPrayerDesc: 'مواقيت AlAdhan الموثوقة مع العد التنازلي والأذان',
+  dhikrSettingsTitle: 'الآية / الذكر اليومي',
+  dhikrShowToggle: 'إظهار الآية أو الذكر في صفحة البداية',
+  dhikrModeLabel: 'المصدر',
+  dhikrModeBoth: 'آيات وأذكار',
+  dhikrModeQuran: 'آيات قرآنية فقط',
+  dhikrModeDhikr: 'أذكار فقط',
+  dhikrModeCustom: 'نص مخصص',
+  dhikrCustomTextLabel: 'النص المخصص (آية أو ذكر)',
+  dhikrCustomTextPlaceholder: 'اكتب آية أو ذكراً أو تذكيراً تود ظهوره يومياً...',
+  dhikrCustomSourceLabel: 'المصدر أو السورة (اختياري)',
+  dhikrCustomSourcePlaceholder: 'مثال: سورة الشرح: 5',
+  dhikrNext: 'تغيير',
+  dhikrCopy: 'نسخ',
+  dhikrCopied: 'تم النسخ',
+  welcomeLocationTitle: 'موقع أوقات الصلاة (اختياري)',
+  welcomeLocationDesc: 'اختر الدولة والمدينة يدوياً أو حدد موقعك تلقائياً.',
+  lightMode: 'فاتح',
+  darkMode: 'داكن',
 };
 
 export function t(lang: AppLanguage | undefined): Translations {

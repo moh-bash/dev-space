@@ -4,6 +4,7 @@ import { useAppStore } from '@/src/stores/appStore';
 import { AppShell } from '@/src/components/layout/AppShell';
 import { CommandPalette } from '@/src/components/navigation/CommandPalette';
 import { CustomizeDrawer } from '@/src/features/dashboard/CustomizeDrawer';
+import { WelcomeBrowserPrompt } from '@/src/components/onboarding/WelcomeBrowserPrompt';
 import { ToastViewport } from '@/src/components/ui/Primitives';
 import { OfflineIndicator } from '@/src/components/ui/OfflineBanner';
 import { MySpaceView } from '@/src/features/dashboard/MySpaceView';
@@ -99,6 +100,7 @@ export default function App() {
       </AppShell>
       <CommandPalette />
       <CustomizeDrawer />
+      <WelcomeBrowserPrompt />
       <ToastViewport />
       <OfflineIndicator />
     </QueryClientProvider>

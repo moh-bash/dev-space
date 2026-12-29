@@ -204,9 +204,34 @@ export interface StoredWallpaperRecord {
   createdAt: number;
 }
 
+export type AdhanVoiceId =
+  | 'makkah'
+  | 'madinah'
+  | 'alafasy'
+  | 'turkey'
+  | 'nafees'
+  | 'zahrani'
+  | 'chime'
+  | 'custom';
+
+export type DhikrMode = 'both' | 'quran' | 'dhikr' | 'custom';
+
+export type PrayerLocationMode = 'manual' | 'auto';
+
+export interface StoredAudioRecord {
+  id: string;
+  name: string;
+  mimeType: string;
+  dataUrl: string;
+  sizeBytes: number;
+  createdAt: number;
+}
+
 export type HomepageSectionId =
   | 'hero'
   | 'search'
+  | 'dhikr'
+  | 'prayer'
   | 'quick-access'
   | 'quick-tools'
   | 'widgets';
@@ -275,10 +300,29 @@ export interface UserPreferences {
   defaultSearchEngineId?: string;
   searchOpenInNewTab?: boolean;
   visibleShortcutsLimit?: number;
+  shortcutsCollapsed?: boolean;
   shortcutOpenInNewTab?: boolean;
   showClockSeconds?: boolean;
   clockFormat24h?: boolean;
   homepageSections?: HomepageSectionConfig[];
+  // Prayer times & Adhan
+  prayerEnabled?: boolean;
+  prayerLocationMode?: PrayerLocationMode;
+  prayerCountry?: string;
+  prayerCity?: string;
+  prayerLat?: number;
+  prayerLon?: number;
+  prayerMethod?: number;
+  prayerSchool?: 0 | 1;
+  adhanEnabled?: boolean;
+  adhanVoice?: AdhanVoiceId;
+  adhanCustomAudioId?: string;
+  adhanVolume?: number;
+  // Daily Quran verse / Dhikr
+  dhikrEnabled?: boolean;
+  dhikrMode?: DhikrMode;
+  dhikrCustomText?: string;
+  dhikrCustomSource?: string;
 }
 
 export interface CachedResponse {

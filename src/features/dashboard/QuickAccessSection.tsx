@@ -94,10 +94,10 @@ const SortableShortcutTile: React.FC<SortableShortcutTileProps> = ({
     <div
       ref={setNodeRef}
       style={style}
-      className="ds-glass group relative flex flex-col items-center rounded-2xl px-2.5 py-3.5 text-center transition-all duration-150 hover:border-[var(--accent-primary)]/45 hover:-translate-y-0.5"
+      className="ds-glass group relative flex flex-col items-center rounded-xl px-2 py-2.5 text-center transition-all duration-150 hover:border-[var(--accent-primary)]/50 hover:-translate-y-0.5"
     >
       {/* Subtle Hover Actions */}
-      <div className="pointer-events-none absolute right-1.5 top-1.5 flex items-center gap-0.5 rounded-md bg-[var(--bg-surface)]/95 p-0.5 opacity-0 shadow-sm transition-opacity group-hover:pointer-events-auto group-hover:opacity-100 group-focus-within:pointer-events-auto group-focus-within:opacity-100">
+      <div className="pointer-events-none absolute right-1 top-1 flex items-center gap-0.5 rounded-md bg-[var(--bg-surface)]/95 p-0.5 opacity-0 shadow-sm transition-opacity group-hover:pointer-events-auto group-hover:opacity-100 group-focus-within:pointer-events-auto group-focus-within:opacity-100">
         {canDrag && (
           <button
             type="button"
@@ -149,17 +149,15 @@ const SortableShortcutTile: React.FC<SortableShortcutTileProps> = ({
         href={shortcut.url}
         target={openNewTab ? '_blank' : undefined}
         rel={openNewTab ? 'noopener noreferrer' : undefined}
-        className="flex w-full flex-col items-center gap-2 focus:outline-none"
+        title={`${shortcut.name} — ${host}`}
+        className="flex w-full flex-col items-center gap-1.5 focus:outline-none"
       >
-        <div className="flex h-11 w-11 items-center justify-center rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-secondary)] transition-transform duration-150 group-hover:scale-105 group-hover:border-[var(--border-default)]">
-          <ShortcutIcon icon={shortcut.icon} name={shortcut.name} className="h-5 w-5" />
+        <div className="flex h-9 w-9 items-center justify-center rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-secondary)]/90 transition-transform duration-150 group-hover:scale-105 group-hover:border-[var(--border-default)]">
+          <ShortcutIcon icon={shortcut.icon} name={shortcut.name} className="h-4.5 w-4.5" />
         </div>
-        <div className="w-full min-w-0">
-          <p className="truncate text-xs font-medium text-[var(--text-primary)]">
-            {shortcut.name}
-          </p>
-          <p className="truncate text-[10px] text-[var(--text-muted)]">{host}</p>
-        </div>
+        <p className="w-full truncate text-[11px] font-medium text-[var(--text-primary)]">
+          {shortcut.name}
+        </p>
       </a>
     </div>
   );
@@ -170,6 +168,8 @@ export const QuickAccessSection: React.FC = () => {
   const copy = t(lang);
   const shortcuts = useAppStore((s) => s.shortcuts);
   const visibleShortcutsLimit = useAppStore((s) => s.preferences.visibleShortcutsLimit ?? 12);
+  const shortcutsCollapsed = useAppStore((s) => s.preferences.shortcutsCollapsed ?? true);
+  const updatePreferences = useAppStore((s) => s.updatePreferences);
   const defaultOpenInNewTab = useAppStore((s) => s.preferences.shortcutOpenInNewTab ?? true);
   const addShortcut = useAppStore((s) => s.addShortcut);
   const updateShortcut = useAppStore((s) => s.updateShortcut);
@@ -210,11 +210,13 @@ export const QuickAccessSection: React.FC = () => {
     return shortcuts.filter((s) => s.category === filter);
   }, [shortcuts, filter]);
 
-  const hasOverflow = filteredShortcuts.length > visibleShortcutsLimit;
+  const collapsedRowSize = 6;
+  const effectiveLimit = shortcutsCollapsed && !expanded ? collapsedRowSize : visibleShortcutsLimit;
+  const hasOverflow = filteredShortcuts.length > collapsedRowSize;
   const displayedShortcuts =
-    expanded || !hasOverflow
+    expanded || filteredShortcuts.length <= effectiveLimit
       ? filteredShortcuts
-      : filteredShortcuts.slice(0, visibleShortcutsLimit);
+      : filteredShortcuts.slice(0, effectiveLimit);
 
   const canDrag = filter === 'All';
 
@@ -294,9 +296,9 @@ export const QuickAccessSection: React.FC = () => {
   };
 
   return (
-    <section aria-label="Quick Access shortcuts" className="mx-auto w-full max-w-5xl space-y-3.5">
-      {/* Header row with minimal category tabs */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
+    <section aria-label="Quick Access shortcuts" className="mx-auto w-full max-w-4xl space-y-2.5">
+      {/* Header row with minimal category tabs + collapse/expand control */}
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-1" role="tablist" aria-label="Shortcut categories">
           {(['All', 'Favorites', ...availableCategories] as FilterTab[]).map((tab) => {
             const active = filter === tab;
@@ -310,7 +312,7 @@ export const QuickAccessSection: React.FC = () => {
                   setFilter(tab);
                   setExpanded(false);
                 }}
-                className={`rounded-xl px-2.5 py-1 text-xs font-medium whitespace-nowrap cursor-pointer transition-colors ${
+                className={`rounded-lg px-2.5 py-1 text-[11px] font-medium whitespace-nowrap cursor-pointer transition-colors ${
                   active
                     ? 'ds-glass text-[var(--text-primary)] shadow-sm'
                     : 'ds-hero-sub text-[var(--text-muted)] hover:text-[var(--text-primary)] border border-transparent'
@@ -323,6 +325,30 @@ export const QuickAccessSection: React.FC = () => {
         </div>
 
         <div className="flex items-center gap-1.5">
+          {hasOverflow && (
+            <button
+              type="button"
+              onClick={() => {
+                const isExpanded = !shortcutsCollapsed || expanded;
+                const nextCollapsed = isExpanded;
+                setExpanded(!nextCollapsed);
+                void updatePreferences({ shortcutsCollapsed: nextCollapsed });
+              }}
+              className="ds-glass inline-flex h-7 items-center gap-1 rounded-lg px-2.5 text-[11px] font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer transition-colors"
+            >
+              {!shortcutsCollapsed || expanded ? (
+                <>
+                  <ChevronUp className="h-3.5 w-3.5" />
+                  <span>{copy.collapseShortcuts}</span>
+                </>
+              ) : (
+                <>
+                  <ChevronDown className="h-3.5 w-3.5" />
+                  <span>{copy.expandShortcuts(filteredShortcuts.length)}</span>
+                </>
+              )}
+            </button>
+          )}
           {shortcuts.length === 0 && (
             <Button size="sm" variant="ghost" onClick={() => setResetConfirmOpen(true)}>
               <RotateCcw className="h-3.5 w-3.5" />
@@ -332,7 +358,7 @@ export const QuickAccessSection: React.FC = () => {
           <button
             type="button"
             onClick={openAddModal}
-            className="ds-glass inline-flex h-8 items-center gap-1.5 rounded-xl px-3 text-xs font-medium text-[var(--text-primary)] hover:border-[var(--accent-primary)]/45 cursor-pointer transition-colors"
+            className="ds-glass inline-flex h-7 items-center gap-1 rounded-lg px-2.5 text-[11px] font-medium text-[var(--text-primary)] hover:border-[var(--accent-primary)]/45 cursor-pointer transition-colors"
           >
             <Plus className="h-3.5 w-3.5" />
             {copy.addShortcut}
@@ -342,7 +368,7 @@ export const QuickAccessSection: React.FC = () => {
 
       {/* Shortcuts Grid */}
       {displayedShortcuts.length === 0 ? (
-        <div className="ds-glass rounded-2xl border-dashed px-4 py-8 text-center">
+        <div className="ds-glass rounded-xl border-dashed px-4 py-6 text-center">
           <p className="text-xs text-[var(--text-secondary)]">
             {copy.noShortcutsYet}
           </p>
@@ -354,7 +380,7 @@ export const QuickAccessSection: React.FC = () => {
       ) : (
         <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
           <SortableContext items={displayedShortcuts.map((s) => s.id)} strategy={rectSortingStrategy}>
-            <div className="grid grid-cols-3 gap-2.5 sm:grid-cols-4 md:grid-cols-6">
+            <div className="grid grid-cols-3 gap-2 sm:grid-cols-6">
               {displayedShortcuts.map((item) => (
                 <SortableShortcutTile
                   key={item.id}
@@ -371,29 +397,6 @@ export const QuickAccessSection: React.FC = () => {
             </div>
           </SortableContext>
         </DndContext>
-      )}
-
-      {/* Show More / Less Toggle */}
-      {hasOverflow && (
-        <div className="flex justify-center pt-1">
-          <button
-            type="button"
-            onClick={() => setExpanded((prev) => !prev)}
-            className="inline-flex items-center gap-1 rounded-lg px-3 py-1.5 text-xs font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-card)] hover:text-[var(--text-primary)] cursor-pointer transition-colors"
-          >
-            {expanded ? (
-              <>
-                <ChevronUp className="h-3.5 w-3.5" />
-                {copy.showLess}
-              </>
-            ) : (
-              <>
-                <ChevronDown className="h-3.5 w-3.5" />
-                {copy.showMore(filteredShortcuts.length - visibleShortcutsLimit)}
-              </>
-            )}
-          </button>
-        </div>
       )}
 
       {/* Add / Edit Shortcut Modal */}

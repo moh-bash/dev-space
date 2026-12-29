@@ -43,6 +43,8 @@ import { IconResolver } from '@/src/components/ui/IconResolver';
 import { DEFAULT_HOMEPAGE_SECTIONS } from '@/src/database/seed';
 import { StartHero } from './StartHero';
 import { StartSearchBar } from '@/src/components/search/StartSearchBar';
+import { DailyDhikrCard } from './DailyDhikrCard';
+import { PrayerTimesBar } from './PrayerTimesBar';
 import { QuickAccessSection } from './QuickAccessSection';
 import { QuickToolsStrip } from './QuickToolsStrip';
 import { t } from '@/src/lib/i18n';
@@ -533,13 +535,15 @@ export const MySpaceView: React.FC = () => {
   const sectionRenderers: Record<HomepageSectionId, () => React.ReactNode> = {
     hero: () => <StartHero />,
     search: () => <StartSearchBar />,
+    dhikr: () => <DailyDhikrCard />,
+    prayer: () => <PrayerTimesBar />,
     'quick-access': () => <QuickAccessSection />,
     'quick-tools': () => <QuickToolsStrip />,
     widgets: () => renderWidgetsSection(),
   };
 
   return (
-    <div className="space-y-7">
+    <div className="space-y-5">
       {orderedSections
         .filter((s) => s.enabled)
         .map((s) => (

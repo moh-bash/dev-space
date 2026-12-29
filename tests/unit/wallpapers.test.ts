@@ -10,7 +10,12 @@ import {
   validateWallpaperFile,
   validateWallpaperUrl,
 } from '@/src/lib/wallpapers';
-import { buildChromeExtensionManifest } from '@/src/lib/chromeExtension';
+import {
+  DEVSPACE_PUBLIC_URL,
+  buildChromeExtensionManifest,
+  buildChromeRedirectHtml,
+  buildChromeRedirectManifest,
+} from '@/src/lib/chromeExtension';
 
 describe('Wallpapers & Chrome Extension Manifest', () => {
   it('validates wallpaper URLs (allows HTTPS, rejects HTTP, credentials, empty, invalid)', () => {
@@ -68,5 +73,19 @@ describe('Wallpapers & Chrome Extension Manifest', () => {
     expect(manifest.offline_enabled).toBe(true);
     expect(manifest.icons['192']).toBeTruthy();
     expect(manifest.icons['512']).toBeTruthy();
+  });
+
+  it('builds MV3-safe no-store redirect extension files targeting dev-space-hazel.vercel.app', () => {
+    const redirectManifest = buildChromeRedirectManifest();
+    expect(redirectManifest.manifest_version).toBe(3);
+    expect(redirectManifest.chrome_url_overrides.newtab).toBe('newtab.html');
+
+    const html = buildChromeRedirectHtml(DEVSPACE_PUBLIC_URL);
+    expect(html).toContain('http-equiv="refresh"');
+    expect(html).toContain(DEVSPACE_PUBLIC_URL);
+    expect(html.toLowerCase()).not.toContain('<script');
+
+    // Rejects unsafe non-https target URLs by falling back safely
+    expect(buildChromeRedirectHtml('javascript:alert(1)')).toContain(DEVSPACE_PUBLIC_URL);
   });
 });

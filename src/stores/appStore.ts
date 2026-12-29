@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import { verifyDatabaseAvailable } from '@/src/database/db';
 import { DEFAULT_PREFERENCES, ensureSeededDatabase } from '@/src/database/seed';
 import {
+  adhanAudioRepo,
   backupRepo,
   preferencesRepo,
   searchEngineRepo,
@@ -19,6 +20,7 @@ import type {
   CustomSearchEngineRecord,
   ShortcutCategory,
   ShortcutItem,
+  StoredAudioRecord,
   StoredWallpaperRecord,
   ToastMessage,
   UserPreferences,
@@ -38,10 +40,13 @@ interface AppState {
   editSnapshot: WidgetInstance[] | null;
   commandPaletteOpen: boolean;
   customizeDrawerOpen: boolean;
+  browserPromptOpen: boolean;
   mobileMenuOpen: boolean;
   shortcuts: ShortcutItem[];
   customSearchEngines: CustomSearchEngineRecord[];
   localWallpapers: StoredWallpaperRecord[];
+  customAdhanAudio: StoredAudioRecord[];
+  settingsTab: string;
   preferences: UserPreferences;
   toasts: ToastMessage[];
   activeToolsTab: string;
@@ -49,9 +54,11 @@ interface AppState {
   init: () => Promise<void>;
   resetAndRecover: () => Promise<void>;
   setSection: (section: AppSection) => void;
+  openSettingsTab: (tab: string) => void;
   setActiveToolsTab: (tab: string) => void;
   setCommandPaletteOpen: (open: boolean) => void;
   setCustomizeDrawerOpen: (open: boolean) => void;
+  setBrowserPromptOpen: (open: boolean) => void;
   setMobileMenuOpen: (open: boolean) => void;
 
   switchWorkspace: (workspaceId: string) => Promise<void>;
@@ -103,6 +110,13 @@ interface AppState {
     sizeBytes: number;
   }) => Promise<StoredWallpaperRecord>;
   deleteLocalWallpaper: (id: string) => Promise<void>;
+  addCustomAdhanAudio: (input: {
+    name: string;
+    mimeType: string;
+    dataUrl: string;
+    sizeBytes: number;
+  }) => Promise<StoredAudioRecord>;
+  deleteCustomAdhanAudio: (id: string) => Promise<void>;
   applyRemoteWallpaper: (url: string) => Promise<void>;
   applyLocalWallpaper: (id: string) => Promise<void>;
   applyPresetBackground: (preset: BackgroundPreset) => Promise<void>;
@@ -169,10 +183,13 @@ export const useAppStore = create<AppState>((set, get) => ({
   editSnapshot: null,
   commandPaletteOpen: false,
   customizeDrawerOpen: false,
+  browserPromptOpen: false,
   mobileMenuOpen: false,
   shortcuts: [],
   customSearchEngines: [],
   localWallpapers: [],
+  customAdhanAudio: [],
+  settingsTab: 'start-page',
   preferences: DEFAULT_PREFERENCES,
   toasts: [],
   activeToolsTab: 'json',
@@ -182,14 +199,21 @@ export const useAppStore = create<AppState>((set, get) => ({
     try {
       await verifyDatabaseAvailable();
       await ensureSeededDatabase();
-      const [workspaces, rawPrefs, shortcuts, customSearchEngines, localWallpapers] =
-        await Promise.all([
-          workspaceRepo.list(),
-          preferencesRepo.get(),
-          shortcutRepo.list(),
-          searchEngineRepo.list(),
-          wallpaperRepo.list(),
-        ]);
+      const [
+        workspaces,
+        rawPrefs,
+        shortcuts,
+        customSearchEngines,
+        localWallpapers,
+        customAdhanAudio,
+      ] = await Promise.all([
+        workspaceRepo.list(),
+        preferencesRepo.get(),
+        shortcutRepo.list(),
+        searchEngineRepo.list(),
+        wallpaperRepo.list(),
+        adhanAudioRepo.list(),
+      ]);
 
       let preferences = rawPrefs;
       const todayKey = new Date().toISOString().slice(0, 10);
@@ -226,6 +250,7 @@ export const useAppStore = create<AppState>((set, get) => ({
         shortcuts,
         customSearchEngines,
         localWallpapers,
+        customAdhanAudio,
         preferences,
       });
     } catch (error) {
@@ -260,9 +285,12 @@ export const useAppStore = create<AppState>((set, get) => ({
   },
 
   setSection: (section) => set({ activeSection: section, mobileMenuOpen: false }),
+  openSettingsTab: (tab) =>
+    set({ activeSection: 'settings', settingsTab: tab, mobileMenuOpen: false }),
   setActiveToolsTab: (tab) => set({ activeToolsTab: tab }),
   setCommandPaletteOpen: (open) => set({ commandPaletteOpen: open }),
   setCustomizeDrawerOpen: (open) => set({ customizeDrawerOpen: open }),
+  setBrowserPromptOpen: (open) => set({ browserPromptOpen: open }),
   setMobileMenuOpen: (open) => set({ mobileMenuOpen: open }),
 
   switchWorkspace: async (workspaceId) => {
@@ -542,6 +570,37 @@ export const useAppStore = create<AppState>((set, get) => ({
       await get().updatePreferences({
         wallpaperMode: 'preset',
         wallpaperId: '',
+      });
+    }
+  },
+
+  addCustomAdhanAudio: async (input) => {
+    const record = await adhanAudioRepo.add(input);
+    const customAdhanAudio = await adhanAudioRepo.list();
+    set({ customAdhanAudio });
+    await get().updatePreferences({
+      adhanVoice: 'custom',
+      adhanCustomAudioId: record.id,
+      adhanEnabled: true,
+    });
+    const isAr = get().preferences.language === 'ar';
+    get().addToast({
+      title: isAr ? 'تم حفظ صوت الأذان محلياً' : 'Custom Adhan audio saved',
+      description: record.name,
+      variant: 'success',
+    });
+    return record;
+  },
+
+  deleteCustomAdhanAudio: async (id) => {
+    await adhanAudioRepo.remove(id);
+    const customAdhanAudio = await adhanAudioRepo.list();
+    const { preferences } = get();
+    set({ customAdhanAudio });
+    if (preferences.adhanVoice === 'custom' && preferences.adhanCustomAudioId === id) {
+      await get().updatePreferences({
+        adhanVoice: 'makkah',
+        adhanCustomAudioId: '',
       });
     }
   },

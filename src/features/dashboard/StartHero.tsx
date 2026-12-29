@@ -53,28 +53,28 @@ export const StartHero: React.FC = () => {
   return (
     <section
       aria-label="Greeting and clock"
-      className="flex flex-col items-center pt-10 pb-2 text-center select-none sm:pt-16"
+      className="flex flex-col items-center pt-4 pb-1 text-center select-none sm:pt-8"
     >
       <p className="ds-hero-sub font-display text-sm font-medium text-[var(--text-secondary)]">
         {greeting}
         {displayName ? `${lang === 'ar' ? '، ' : ', '}${displayName}` : ''}
       </p>
 
-      <div className="mt-1 flex items-baseline justify-center gap-2.5" dir="ltr">
+      <div className="mt-0.5 flex items-baseline justify-center gap-2.5" dir="ltr">
         <time
           dateTime={now.toISOString()}
-          className="ds-hero-text font-display text-6xl font-bold tracking-tight text-[var(--text-primary)] tabular-nums sm:text-7xl"
+          className="ds-hero-text font-display text-5xl font-bold tracking-tight text-[var(--text-primary)] tabular-nums sm:text-6xl"
         >
           {formattedTime}
         </time>
         {meridiem && (
-          <span className="ds-hero-sub font-display text-lg font-medium text-[var(--text-muted)] uppercase sm:text-xl">
+          <span className="ds-hero-sub font-display text-base font-medium text-[var(--text-muted)] uppercase sm:text-lg">
             {meridiem}
           </span>
         )}
       </div>
 
-      <p className="ds-hero-sub mt-2 text-sm text-[var(--text-secondary)]">
+      <p className="ds-hero-sub mt-1.5 text-xs sm:text-sm text-[var(--text-secondary)]">
         {formattedDate}
         <span className="mx-2 opacity-50" aria-hidden="true">
           ·

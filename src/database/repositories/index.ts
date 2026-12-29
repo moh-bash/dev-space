@@ -22,6 +22,7 @@ import type {
   ShortcutCategory,
   ShortcutItem,
   SnippetItem,
+  StoredAudioRecord,
   StoredWallpaperRecord,
   TaskItem,
   UserPreferences,
@@ -523,17 +524,58 @@ export const wallpaperRepo = {
   },
 };
 
+export const adhanAudioRepo = {
+  async list(): Promise<StoredAudioRecord[]> {
+    return db.adhanAudio.orderBy('createdAt').reverse().toArray();
+  },
+  async get(id: string): Promise<StoredAudioRecord | undefined> {
+    return db.adhanAudio.get(id);
+  },
+  async add(input: {
+    name: string;
+    mimeType: string;
+    dataUrl: string;
+    sizeBytes: number;
+  }): Promise<StoredAudioRecord> {
+    if (!input.dataUrl.startsWith('data:audio/')) {
+      throw new Error('Only audio data URLs are allowed for custom Adhan files.');
+    }
+    const record: StoredAudioRecord = {
+      id: generateId('adhan'),
+      name: input.name.trim() || 'Custom Adhan',
+      mimeType: input.mimeType,
+      dataUrl: input.dataUrl,
+      sizeBytes: input.sizeBytes,
+      createdAt: Date.now(),
+    };
+    await db.adhanAudio.put(record);
+    return record;
+  },
+  async remove(id: string): Promise<void> {
+    await db.adhanAudio.delete(id);
+  },
+};
+
 export const preferencesRepo = {
   async get(): Promise<UserPreferences> {
     const prefs = await db.userPreferences.get('default');
     if (!prefs) return { ...DEFAULT_PREFERENCES, homepageSections: DEFAULT_HOMEPAGE_SECTIONS.map((s) => ({ ...s })) };
+    let sections =
+      Array.isArray(prefs.homepageSections) && prefs.homepageSections.length > 0
+        ? [...prefs.homepageSections]
+        : DEFAULT_HOMEPAGE_SECTIONS.map((s) => ({ ...s }));
+    // Non-destructively merge any newly introduced homepage sections (e.g., prayer, dhikr)
+    const existingIds = new Set(sections.map((s) => s.id));
+    for (const defSec of DEFAULT_HOMEPAGE_SECTIONS) {
+      if (!existingIds.has(defSec.id)) {
+        const insertIdx = Math.min(2, sections.length);
+        sections.splice(insertIdx, 0, { ...defSec });
+      }
+    }
     return {
       ...DEFAULT_PREFERENCES,
       ...prefs,
-      homepageSections:
-        Array.isArray(prefs.homepageSections) && prefs.homepageSections.length > 0
-          ? prefs.homepageSections
-          : DEFAULT_HOMEPAGE_SECTIONS.map((s) => ({ ...s })),
+      homepageSections: sections,
     };
   },
   async update(patch: Partial<Omit<UserPreferences, 'id'>>): Promise<UserPreferences> {
@@ -747,7 +789,7 @@ const CustomSearchEngineSchema = z.object({
 });
 
 const HomepageSectionConfigSchema = z.object({
-  id: z.enum(['hero', 'search', 'quick-access', 'quick-tools', 'widgets']),
+  id: z.enum(['hero', 'search', 'dhikr', 'prayer', 'quick-access', 'quick-tools', 'widgets']),
   enabled: z.boolean(),
 });
 
@@ -757,6 +799,17 @@ const StoredWallpaperSchema = z.object({
   mimeType: z.string().min(1),
   dataUrl: z.string().refine((v) => v.startsWith('data:image/'), {
     message: 'Wallpaper must be a valid image data URL.',
+  }),
+  sizeBytes: z.number().int().min(0),
+  createdAt: z.number(),
+});
+
+const StoredAudioSchema = z.object({
+  id: z.string().min(1),
+  name: z.string().min(1),
+  mimeType: z.string().min(1),
+  dataUrl: z.string().refine((v) => v.startsWith('data:audio/'), {
+    message: 'Adhan audio must be a valid audio data URL.',
   }),
   sizeBytes: z.number().int().min(0),
   createdAt: z.number(),
@@ -794,10 +847,27 @@ const UserPreferencesSchema = z.object({
   defaultSearchEngineId: z.string().optional(),
   searchOpenInNewTab: z.boolean().optional(),
   visibleShortcutsLimit: z.number().int().min(4).max(48).optional(),
+  shortcutsCollapsed: z.boolean().optional(),
   shortcutOpenInNewTab: z.boolean().optional(),
   showClockSeconds: z.boolean().optional(),
   clockFormat24h: z.boolean().optional(),
   homepageSections: z.array(HomepageSectionConfigSchema).optional(),
+  prayerEnabled: z.boolean().optional(),
+  prayerLocationMode: z.enum(['manual', 'auto']).optional(),
+  prayerCountry: z.string().optional(),
+  prayerCity: z.string().optional(),
+  prayerLat: z.number().optional(),
+  prayerLon: z.number().optional(),
+  prayerMethod: z.number().int().min(0).max(23).optional(),
+  prayerSchool: z.union([z.literal(0), z.literal(1)]).optional(),
+  adhanEnabled: z.boolean().optional(),
+  adhanVoice: z.enum(['makkah', 'madinah', 'alafasy', 'turkey', 'nafees', 'zahrani', 'chime', 'custom']).optional(),
+  adhanCustomAudioId: z.string().optional(),
+  adhanVolume: z.number().min(0).max(1).optional(),
+  dhikrEnabled: z.boolean().optional(),
+  dhikrMode: z.enum(['both', 'quran', 'dhikr', 'custom']).optional(),
+  dhikrCustomText: z.string().optional(),
+  dhikrCustomSource: z.string().optional(),
 });
 
 const BackupSchema = z.object({
@@ -819,6 +889,7 @@ const BackupSchema = z.object({
     shortcuts: z.array(ShortcutSchema).default([]),
     searchEngines: z.array(CustomSearchEngineSchema).default([]),
     wallpapers: z.array(StoredWallpaperSchema).default([]),
+    adhanAudio: z.array(StoredAudioSchema).default([]),
     userPreferences: UserPreferencesSchema.optional(),
   }),
 });
@@ -893,6 +964,11 @@ export function migrateBackupPayload(raw: unknown): unknown {
     if (!Array.isArray(rawData.wallpapers)) rawData.wallpapers = [];
   }
 
+  // v5 -> v6: custom Adhan audio table, prayer times & dhikr preferences
+  if (version < 6) {
+    if (!Array.isArray(rawData.adhanAudio)) rawData.adhanAudio = [];
+  }
+
   return {
     ...candidate,
     schemaVersion: DB_SCHEMA_VERSION,
@@ -917,6 +993,7 @@ export const backupRepo = {
       shortcuts,
       searchEngines,
       wallpapers,
+      adhanAudio,
       userPreferences,
     ] = await Promise.all([
       db.workspaces.toArray(),
@@ -933,6 +1010,7 @@ export const backupRepo = {
       db.shortcuts.orderBy('order').toArray(),
       db.searchEngines.orderBy('order').toArray(),
       db.wallpapers.orderBy('createdAt').reverse().toArray(),
+      db.adhanAudio.orderBy('createdAt').reverse().toArray(),
       preferencesRepo.get(),
     ]);
 
@@ -955,6 +1033,7 @@ export const backupRepo = {
         shortcuts,
         searchEngines,
         wallpapers,
+        adhanAudio,
         userPreferences,
       },
     };
@@ -1020,6 +1099,7 @@ export const backupRepo = {
         db.shortcuts,
         db.searchEngines,
         db.wallpapers,
+        db.adhanAudio,
         db.userPreferences,
         db.cachedResponses,
       ],
@@ -1039,6 +1119,7 @@ export const backupRepo = {
           db.shortcuts.clear(),
           db.searchEngines.clear(),
           db.wallpapers.clear(),
+          db.adhanAudio.clear(),
           db.userPreferences.clear(),
           db.cachedResponses.clear(),
         ]);
@@ -1060,6 +1141,8 @@ export const backupRepo = {
           await db.searchEngines.bulkPut(backup.data.searchEngines as CustomSearchEngineRecord[]);
         if (backup.data.wallpapers.length)
           await db.wallpapers.bulkPut(backup.data.wallpapers as StoredWallpaperRecord[]);
+        if (backup.data.adhanAudio.length)
+          await db.adhanAudio.bulkPut(backup.data.adhanAudio as StoredAudioRecord[]);
         await db.userPreferences.put({
           ...DEFAULT_PREFERENCES,
           ...normalizedPrefs,
@@ -1087,6 +1170,7 @@ export const backupRepo = {
         db.shortcuts,
         db.searchEngines,
         db.wallpapers,
+        db.adhanAudio,
         db.userPreferences,
         db.cachedResponses,
       ],
@@ -1106,6 +1190,7 @@ export const backupRepo = {
           db.shortcuts.clear(),
           db.searchEngines.clear(),
           db.wallpapers.clear(),
+          db.adhanAudio.clear(),
           db.userPreferences.clear(),
           db.cachedResponses.clear(),
         ]);

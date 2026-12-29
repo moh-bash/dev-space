@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import {
+  adhanAudioRepo,
   backupRepo,
   cacheRepo,
   noteRepo,
@@ -35,6 +36,12 @@ describe('Backup Validation & Versioned Migrations', () => {
       mimeType: 'image/png',
       sizeBytes: 120,
     });
+    await adhanAudioRepo.add({
+      name: 'My Adhan',
+      dataUrl: 'data:audio/mpeg;base64,SUQz',
+      mimeType: 'audio/mpeg',
+      sizeBytes: 256,
+    });
     await cacheRepo.set('stale:key', { ok: true }, 60_000);
     const exported = await backupRepo.exportBackup();
     const raw = JSON.stringify(exported);
@@ -47,6 +54,7 @@ describe('Backup Validation & Versioned Migrations', () => {
     expect((await shortcutRepo.list()).length).toBe(0);
     expect((await searchEngineRepo.list()).length).toBe(0);
     expect((await wallpaperRepo.list()).length).toBe(0);
+    expect((await adhanAudioRepo.list()).length).toBe(0);
 
     await cacheRepo.set('pre-restore:key', { old: true }, 60_000);
     if (validated.valid) {
@@ -57,6 +65,7 @@ describe('Backup Validation & Versioned Migrations', () => {
     expect((await shortcutRepo.list()).some((s) => s.name === 'Custom Docs')).toBe(true);
     expect((await searchEngineRepo.list()).some((e) => e.name === 'Kagi')).toBe(true);
     expect((await wallpaperRepo.list()).some((w) => w.name === 'Local Desk')).toBe(true);
+    expect((await adhanAudioRepo.list()).some((a) => a.name === 'My Adhan')).toBe(true);
     expect(await cacheRepo.count()).toBe(0);
   });
 

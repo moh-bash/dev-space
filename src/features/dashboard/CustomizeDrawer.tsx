@@ -87,6 +87,8 @@ export const CustomizeDrawer: React.FC = () => {
   const sectionLabels: Record<HomepageSectionId, { title: string; desc: string }> = {
     hero: { title: copy.secHeroTitle, desc: copy.secHeroDesc },
     search: { title: copy.secSearchTitle, desc: copy.secSearchDesc },
+    dhikr: { title: copy.secDhikrTitle, desc: copy.secDhikrDesc },
+    prayer: { title: copy.secPrayerTitle, desc: copy.secPrayerDesc },
     'quick-access': { title: copy.secQuickAccessTitle, desc: copy.secQuickAccessDesc },
     'quick-tools': { title: copy.secQuickToolsTitle, desc: copy.secQuickToolsDesc },
     widgets: { title: copy.secWidgetsTitle, desc: copy.secWidgetsDesc },
