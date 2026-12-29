@@ -127,6 +127,19 @@ export interface BookmarkItem {
   updatedAt: number;
 }
 
+export type ReadLaterCategory = 'Article' | 'Docs' | 'Video' | 'Tool' | 'Research';
+
+export interface ReadLaterItem {
+  id: string;
+  title: string;
+  url: string;
+  category: ReadLaterCategory;
+  note: string;
+  read: boolean;
+  createdAt: number;
+  updatedAt: number;
+}
+
 export interface SnippetItem {
   id: string;
   title: string;
@@ -215,6 +228,7 @@ export interface StoredWallpaperRecord {
   mimeType: string;
   dataUrl: string;
   sizeBytes: number;
+  sourceUrl?: string;
   createdAt: number;
 }
 
@@ -244,6 +258,7 @@ export interface StoredAudioRecord {
 export type HomepageSectionId =
   | 'hero'
   | 'search'
+  | 'bookmarks-bar'
   | 'dhikr'
   | 'prayer'
   | 'quick-access'
@@ -354,6 +369,36 @@ export interface UserPreferences {
   startupSoundMode?: 'off' | 'chime' | 'ayah';
   startupSoundAyah?: string;
   startupSoundVolume?: number;
+  // ActivityWatch local desktop integration
+  activityWatchEnabled?: boolean;
+  activityWatchUrl?: string;
+  activityWatchSyncPomodoro?: boolean;
+  // Chrome bookmarks bar collapsed/compact display
+  bookmarksBarCompact?: boolean;
+}
+
+export interface ChromeBookmarkLink {
+  id: string;
+  title: string;
+  url: string;
+}
+
+export interface ChromeBookmarkFolder {
+  id: string;
+  name: string;
+  color?: string;
+  isGroup?: boolean;
+  links: ChromeBookmarkLink[];
+  createdAt: number;
+}
+
+export interface RssFeedSource {
+  id: string;
+  name: string;
+  url: string;
+  category: string;
+  enabled: boolean;
+  createdAt: number;
 }
 
 export interface CachedResponse {

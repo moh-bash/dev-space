@@ -29,7 +29,7 @@ export const QuickToolsStrip: React.FC = () => {
     { id: 'base64', label: copy.base64Tool, Icon: Binary, section: 'tools', toolTab: 'base64' },
     { id: 'uuid', label: copy.uuidGenerator, Icon: Fingerprint, section: 'tools', toolTab: 'uuid' },
     { id: 'jwt', label: copy.jwtDecoder, Icon: KeyRound, section: 'tools', toolTab: 'jwt' },
-    { id: 'api', label: 'API Explorer', Icon: Terminal, section: 'api-explorer' },
+    { id: 'api', label: copy.apiExplorerLauncher, Icon: Terminal, section: 'api-explorer' },
     { id: 'hub', label: copy.navHub, Icon: Compass, section: 'developer-hub' },
   ];
 

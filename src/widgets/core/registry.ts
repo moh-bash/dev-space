@@ -22,6 +22,9 @@ import { DailyGoalsWidget } from '../personal/DailyGoalsWidget';
 import { QuickLinksWidget } from '../personal/QuickLinksWidget';
 import { SavedSnippetsWidget } from '../personal/SavedSnippetsWidget';
 import { QuranPlayerWidget } from '../personal/QuranPlayerWidget';
+import { ReadLaterWidget } from '../personal/ReadLaterWidget';
+import { RssReaderWidget } from '../news/RssReaderWidget';
+import { ActivityWatchWidget } from '../productivity/ActivityWatchWidget';
 
 export const WIDGET_CATEGORY_LABELS: Record<WidgetCategory, string> = {
   productivity: 'Productivity',
@@ -98,6 +101,19 @@ export const WIDGET_REGISTRY: WidgetDefinition<any>[] = [
     defaultSettings: { focusMinutes: 25, breakMinutes: 5 },
     component: PomodoroWidget,
     settingsComponent: PomodoroSettingsPanel,
+  },
+  {
+    id: 'activity-watch',
+    name: 'ActivityWatch',
+    description: 'Live local time-tracking stats, top apps/sites, and Pomodoro sync via localhost:5600.',
+    category: 'productivity',
+    icon: 'Activity',
+    defaultSize: { w: 2, h: 2 },
+    minSize: { w: 1, h: 2 },
+    maxSize: { w: 2, h: 2 },
+    defaultSettings: {},
+    component: ActivityWatchWidget,
+    usesExternalApi: true,
   },
 
   // Developer
@@ -208,6 +224,19 @@ export const WIDGET_REGISTRY: WidgetDefinition<any>[] = [
     maxSize: { w: 2, h: 2 },
     defaultSettings: { tag: 'typescript', limit: 6 },
     component: DevArticlesWidget,
+    usesExternalApi: true,
+  },
+  {
+    id: 'rss-reader',
+    name: 'Tech News RSS Reader',
+    description: 'Follow custom developer blogs and tech feeds with one-click Save to Read Later.',
+    category: 'news',
+    icon: 'Rss',
+    defaultSize: { w: 2, h: 2 },
+    minSize: { w: 1, h: 2 },
+    maxSize: { w: 2, h: 2 },
+    defaultSettings: {},
+    component: RssReaderWidget,
     usesExternalApi: true,
   },
 
@@ -340,6 +369,18 @@ export const WIDGET_REGISTRY: WidgetDefinition<any>[] = [
     defaultSettings: { mode: 'surah', number: 1, reciterId: 'ar.alafasy' },
     component: QuranPlayerWidget,
     usesExternalApi: true,
+  },
+  {
+    id: 'read-later',
+    name: 'Read Later',
+    description: 'Quick reading list to save articles, docs, and videos with categories and fast search.',
+    category: 'personal',
+    icon: 'BookMarked',
+    defaultSize: { w: 2, h: 2 },
+    minSize: { w: 1, h: 1 },
+    maxSize: { w: 2, h: 2 },
+    defaultSettings: {},
+    component: ReadLaterWidget,
   },
 ];
 

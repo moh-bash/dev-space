@@ -5,6 +5,8 @@ import {
   collectionRepo,
   noteRepo,
   preferencesRepo,
+  readLaterRepo,
+  rssFeedsRepo,
   searchEngineRepo,
   shortcutRepo,
   snippetRepo,
@@ -21,13 +23,16 @@ describe('Local-First Database, Data Integrity & Widget Registry', () => {
     await backupRepo.clearAllLocalData(true);
   });
 
-  it('registers all 23 required widget types with unique IDs', () => {
-    expect(WIDGET_REGISTRY.length).toBe(23);
+  it('registers all 26 required widget types with unique IDs', () => {
+    expect(WIDGET_REGISTRY.length).toBe(26);
     const ids = new Set(WIDGET_REGISTRY.map((w) => w.id));
-    expect(ids.size).toBe(23);
+    expect(ids.size).toBe(26);
     expect(ids.has('prayer-times')).toBe(true);
     expect(ids.has('quran-player')).toBe(true);
     expect(ids.has('github-profile')).toBe(true);
+    expect(ids.has('read-later')).toBe(true);
+    expect(ids.has('rss-reader')).toBe(true);
+    expect(ids.has('activity-watch')).toBe(true);
   });
 
   it('creates independent workspaces and persists widget additions, resizes, and settings', async () => {
@@ -214,5 +219,48 @@ describe('Local-First Database, Data Integrity & Widget Registry', () => {
     await useAppStore.getState().setLanguage('en');
     expect(document.documentElement.lang).toBe('en');
     expect(document.documentElement.dir).toBe('ltr');
+  });
+
+  it('persists Read Later items and rejects unsafe URLs', async () => {
+    const item = await readLaterRepo.create({
+      title: 'Web Audio API Guide',
+      url: 'https://developer.mozilla.org/en-US/docs/Web/API/Web_Audio_API',
+      category: 'Docs',
+      note: 'Reference for ambient soundscapes',
+    });
+    expect(item.read).toBe(false);
+    expect((await readLaterRepo.list()).some((r) => r.id === item.id)).toBe(true);
+
+    await readLaterRepo.toggleRead(item.id);
+    expect((await readLaterRepo.list()).find((r) => r.id === item.id)?.read).toBe(true);
+
+    await expect(
+      readLaterRepo.create({
+        title: 'XSS Link',
+        url: 'javascript:alert(1)',
+      }),
+    ).rejects.toThrow();
+
+    await readLaterRepo.remove(item.id);
+    expect((await readLaterRepo.list()).length).toBe(0);
+  });
+
+  it('persists RSS feed sources cleanly and rejects unsafe URLs', async () => {
+
+    const feed = await rssFeedsRepo.add({
+      name: 'React Blog',
+      url: 'https://react.dev/rss.xml',
+      category: 'Frontend',
+    });
+    expect((await rssFeedsRepo.list()).some((f) => f.id === feed.id)).toBe(true);
+    await expect(
+      rssFeedsRepo.add({
+        name: 'Bad Feed',
+        url: 'javascript:alert(1)',
+        category: 'Tech',
+      }),
+    ).rejects.toThrow();
+    await rssFeedsRepo.remove(feed.id);
+    expect((await rssFeedsRepo.list()).some((f) => f.id === feed.id)).toBe(false);
   });
 });

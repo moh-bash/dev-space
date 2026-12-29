@@ -2,10 +2,13 @@ import Dexie, { type Table } from 'dexie';
 import type {
   BookmarkItem,
   CachedResponse,
+  ChromeBookmarkFolder,
   CollectionItem,
   CustomSearchEngineRecord,
   GoalItem,
   NoteItem,
+  ReadLaterItem,
+  RssFeedSource,
   SavedApiRequest,
   SavedPackage,
   SavedRepository,
@@ -20,7 +23,7 @@ import type {
 } from '@/src/types';
 
 export const DB_NAME = 'devspace-local-db';
-export const DB_SCHEMA_VERSION = 6;
+export const DB_SCHEMA_VERSION = 8;
 
 export class DevSpaceDatabase extends Dexie {
   workspaces!: Table<Workspace, string>;
@@ -40,6 +43,9 @@ export class DevSpaceDatabase extends Dexie {
   searchEngines!: Table<CustomSearchEngineRecord, string>;
   wallpapers!: Table<StoredWallpaperRecord, string>;
   adhanAudio!: Table<StoredAudioRecord, string>;
+  readLater!: Table<ReadLaterItem, string>;
+  chromeBookmarks!: Table<ChromeBookmarkFolder, string>;
+  rssFeeds!: Table<RssFeedSource, string>;
 
   constructor() {
     super(DB_NAME);
@@ -146,6 +152,50 @@ export class DevSpaceDatabase extends Dexie {
       searchEngines: 'id, name, order, createdAt',
       wallpapers: 'id, name, createdAt',
       adhanAudio: 'id, name, createdAt',
+    });
+
+    this.version(7).stores({
+      workspaces: 'id, name, createdAt, updatedAt',
+      widgetInstances: 'id, workspaceId, widgetId, order',
+      bookmarks: 'id, title, collectionId, updatedAt, *tags',
+      notes: 'id, title, collectionId, pinned, updatedAt, *tags',
+      tasks: 'id, completed, priority, workspaceId, createdAt',
+      snippets: 'id, title, language, collectionId, updatedAt, *tags',
+      collections: 'id, name, createdAt',
+      savedRepositories: 'id, fullName, language, savedAt',
+      savedPackages: 'id, ecosystem, name, savedAt',
+      apiRequests: 'id, name, method, updatedAt',
+      userPreferences: 'id',
+      cachedResponses: 'key, fetchedAt',
+      goals: 'id, dateKey, completed, createdAt',
+      shortcuts: 'id, category, order, favorite, updatedAt',
+      searchEngines: 'id, name, order, createdAt',
+      wallpapers: 'id, name, createdAt',
+      adhanAudio: 'id, name, createdAt',
+      readLater: 'id, category, read, createdAt, updatedAt',
+    });
+
+    this.version(8).stores({
+      workspaces: 'id, name, createdAt, updatedAt',
+      widgetInstances: 'id, workspaceId, widgetId, order',
+      bookmarks: 'id, title, collectionId, updatedAt, *tags',
+      notes: 'id, title, collectionId, pinned, updatedAt, *tags',
+      tasks: 'id, completed, priority, workspaceId, createdAt',
+      snippets: 'id, title, language, collectionId, updatedAt, *tags',
+      collections: 'id, name, createdAt',
+      savedRepositories: 'id, fullName, language, savedAt',
+      savedPackages: 'id, ecosystem, name, savedAt',
+      apiRequests: 'id, name, method, updatedAt',
+      userPreferences: 'id',
+      cachedResponses: 'key, fetchedAt',
+      goals: 'id, dateKey, completed, createdAt',
+      shortcuts: 'id, category, order, favorite, updatedAt',
+      searchEngines: 'id, name, order, createdAt',
+      wallpapers: 'id, name, createdAt',
+      adhanAudio: 'id, name, createdAt',
+      readLater: 'id, category, read, createdAt, updatedAt',
+      chromeBookmarks: 'id, name, isGroup, createdAt',
+      rssFeeds: 'id, name, category, enabled, createdAt',
     });
   }
 }

@@ -356,15 +356,15 @@ export const MySpaceView: React.FC = () => {
             >
               {(
                 [
-                  { id: 'grid', label: 'Grid', Icon: LayoutGrid },
-                  { id: 'column', label: 'Columns', Icon: Columns },
-                  { id: 'section', label: 'Sections', Icon: Rows },
+                  { id: 'grid', label: copy.layoutGrid, Icon: LayoutGrid },
+                  { id: 'column', label: copy.layoutColumns, Icon: Columns },
+                  { id: 'section', label: copy.layoutSections, Icon: Rows },
                 ] as const
               ).map(({ id, label, Icon }) => (
                 <button
                   key={id}
                   type="button"
-                  title={`${label} layout`}
+                  title={label}
                   onClick={() => void updateWorkspace(activeWorkspace.id, { layoutMode: id })}
                   className={`flex items-center gap-1 rounded-lg px-2 py-1 text-xs cursor-pointer transition-colors ${
                     layoutMode === id
@@ -436,12 +436,12 @@ export const MySpaceView: React.FC = () => {
 
       {isEditingWorkspace && (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--accent-primary)]/40 bg-[var(--accent-primary)]/10 px-4 py-2.5 text-xs text-[var(--text-primary)]">
-          <span>
-            Edit Mode active — drag widgets by their grip handle to reorder, resize from the widget header, or lock positions.
-          </span>
+          <span>{copy.editModeBanner}</span>
           {hiddenWidgets.length > 0 && (
             <div className="flex flex-wrap items-center gap-2">
-              <span className="text-[var(--text-secondary)]">Hidden ({hiddenWidgets.length}):</span>
+              <span className="text-[var(--text-secondary)]">
+                {copy.hiddenLabel(hiddenWidgets.length)}
+              </span>
               {hiddenWidgets.map((hw) => {
                 const def = getWidgetDefinition(hw.widgetId);
                 return (
@@ -452,7 +452,7 @@ export const MySpaceView: React.FC = () => {
                     className="inline-flex items-center gap-1 rounded border border-[var(--border-default)] bg-[var(--bg-surface)] px-2 py-1 text-xs hover:border-[var(--accent-primary)] cursor-pointer"
                   >
                     <Eye className="h-3 w-3" />
-                    Show {def?.name ?? hw.widgetId}
+                    {copy.showLabel} {def?.name ?? hw.widgetId}
                   </button>
                 );
               })}
@@ -465,16 +465,16 @@ export const MySpaceView: React.FC = () => {
         <div className="rounded-[var(--radius-card)] border border-dashed border-[var(--border-default)] bg-[var(--bg-secondary)]/40 py-12">
           <EmptyState
             icon={<LayoutGrid className="h-8 w-8" />}
-            title="This workspace has no visible widgets"
-            description="Add productivity, news, or developer widgets from the catalog to build your workflow."
+            title={copy.noWidgetsTitle}
+            description={copy.noWidgetsDesc}
             action={
               <div className="flex gap-2">
                 <Button variant="primary" size="sm" onClick={() => setAddModalOpen(true)}>
                   <Plus className="h-3.5 w-3.5" />
-                  Add Widget
+                  {copy.addWidget}
                 </Button>
                 <Button variant="secondary" size="sm" onClick={() => setSection('widget-studio')}>
-                  Open Widget Studio
+                  {copy.openWidgetStudio}
                 </Button>
               </div>
             }
@@ -532,7 +532,7 @@ export const MySpaceView: React.FC = () => {
     </section>
   );
 
-  const sectionRenderers: Record<HomepageSectionId, () => React.ReactNode> = {
+  const sectionRenderers: Partial<Record<HomepageSectionId, () => React.ReactNode>> = {
     hero: () => <StartHero />,
     search: () => <StartSearchBar />,
     dhikr: () => <DailyDhikrCard />,
@@ -545,24 +545,24 @@ export const MySpaceView: React.FC = () => {
   return (
     <div className="space-y-5">
       {orderedSections
-        .filter((s) => s.enabled)
+        .filter((s) => s.enabled && sectionRenderers[s.id])
         .map((s) => (
-          <React.Fragment key={s.id}>{sectionRenderers[s.id]()}</React.Fragment>
+          <React.Fragment key={s.id}>{sectionRenderers[s.id]?.()}</React.Fragment>
         ))}
 
       {/* Quick Add Widget Modal */}
       <Modal
         open={addModalOpen}
         onOpenChange={setAddModalOpen}
-        title="Add Widget to Workspace"
-        description={`Adding to ${activeWorkspace?.name ?? 'workspace'}`}
+        title={copy.addWidgetModalTitle}
+        description={copy.addWidgetModalDesc(activeWorkspace?.name ?? '')}
         maxWidth="max-w-2xl"
       >
         <div className="space-y-3">
           <Input
             value={catalogFilter}
             onChange={(e) => setCatalogFilter(e.target.value)}
-            placeholder="Search widgets by name or category..."
+            placeholder={copy.searchWidgetsPlaceholder}
           />
           <div className="grid max-h-[55vh] grid-cols-1 gap-2.5 overflow-y-auto sm:grid-cols-2">
             {filteredCatalog.map((def) => (
@@ -588,7 +588,7 @@ export const MySpaceView: React.FC = () => {
                     setAddModalOpen(false);
                   }}
                 >
-                  Add
+                  {copy.addLabel}
                 </Button>
               </div>
             ))}
@@ -600,38 +600,38 @@ export const MySpaceView: React.FC = () => {
       <Modal
         open={newWsModalOpen}
         onOpenChange={setNewWsModalOpen}
-        title="Create Workspace"
-        description="Workspaces keep independent widget layouts and settings."
+        title={copy.createWorkspaceTitle}
+        description={copy.createWorkspaceDesc}
         maxWidth="max-w-md"
       >
         <form onSubmit={handleCreateWorkspace} className="space-y-3">
           <div>
             <label className="mb-1 block text-xs font-medium text-[var(--text-secondary)]">
-              Workspace Name
+              {copy.workspaceNameLabel}
             </label>
             <Input
               required
               value={newWsName}
               onChange={(e) => setNewWsName(e.target.value)}
-              placeholder="e.g. Freelance, Research, DevOps"
+              placeholder={copy.workspaceNamePlaceholder}
             />
           </div>
           <div>
             <label className="mb-1 block text-xs font-medium text-[var(--text-secondary)]">
-              Description
+              {copy.descriptionLabel}
             </label>
             <Input
               value={newWsDesc}
               onChange={(e) => setNewWsDesc(e.target.value)}
-              placeholder="Optional short description"
+              placeholder={copy.descriptionPlaceholder}
             />
           </div>
           <div className="flex justify-end gap-2 pt-2">
             <Button type="button" variant="ghost" onClick={() => setNewWsModalOpen(false)}>
-              Cancel
+              {copy.cancel}
             </Button>
             <Button type="submit" variant="primary">
-              Create Workspace
+              {copy.createWorkspaceTitle}
             </Button>
           </div>
         </form>
@@ -641,13 +641,13 @@ export const MySpaceView: React.FC = () => {
       <Modal
         open={renameWsOpen}
         onOpenChange={setRenameWsOpen}
-        title="Rename Workspace"
+        title={copy.renameWorkspaceTitle}
         maxWidth="max-w-md"
       >
         <form onSubmit={handleRenameWorkspace} className="space-y-3">
           <div>
             <label className="mb-1 block text-xs font-medium text-[var(--text-secondary)]">
-              Workspace Name
+              {copy.workspaceNameLabel}
             </label>
             <Input
               required
@@ -657,7 +657,7 @@ export const MySpaceView: React.FC = () => {
           </div>
           <div>
             <label className="mb-1 block text-xs font-medium text-[var(--text-secondary)]">
-              Description
+              {copy.descriptionLabel}
             </label>
             <Input
               value={renameWsDesc}
@@ -666,10 +666,10 @@ export const MySpaceView: React.FC = () => {
           </div>
           <div className="flex justify-end gap-2 pt-2">
             <Button type="button" variant="ghost" onClick={() => setRenameWsOpen(false)}>
-              Cancel
+              {copy.cancel}
             </Button>
             <Button type="submit" variant="primary">
-              Save Workspace
+              {copy.saveWorkspace}
             </Button>
           </div>
         </form>
@@ -679,7 +679,7 @@ export const MySpaceView: React.FC = () => {
       <Modal
         open={Boolean(configWidget)}
         onOpenChange={(open) => !open && setConfigWidget(null)}
-        title={`Configure ${configDef?.name ?? 'Widget'}`}
+        title={copy.configureLabel(configDef?.name ?? 'Widget')}
         description={configDef?.description}
         maxWidth="max-w-md"
       >
@@ -687,7 +687,7 @@ export const MySpaceView: React.FC = () => {
           <div className="space-y-4">
             <div>
               <label className="mb-1 block text-xs font-medium text-[var(--text-secondary)]">
-                Custom Title
+                {copy.customTitleLabel}
               </label>
               <Input
                 value={configWidget.title ?? ''}
@@ -726,10 +726,10 @@ export const MySpaceView: React.FC = () => {
                   void updateWidgetInstance(configWidget.id, { title: undefined, settings: reset });
                 }}
               >
-                Reset Defaults
+                {copy.resetDefaultsLabel}
               </Button>
               <Button size="sm" variant="primary" onClick={() => setConfigWidget(null)}>
-                Done
+                {copy.doneLabel}
               </Button>
             </div>
           </div>
@@ -739,9 +739,9 @@ export const MySpaceView: React.FC = () => {
       <ConfirmDialog
         open={resetConfirmOpen}
         onOpenChange={setResetConfirmOpen}
-        title="Restore Default Workspace Layout?"
-        description="This replaces the current workspace widget layout with the default starter arrangement."
-        confirmLabel="Restore Default"
+        title={copy.restoreLayoutTitle}
+        description={copy.restoreLayoutDesc}
+        confirmLabel={copy.resetDefault}
         danger
         onConfirm={restoreDefaultWorkspaceLayout}
       />
@@ -749,9 +749,9 @@ export const MySpaceView: React.FC = () => {
       <ConfirmDialog
         open={deleteWsConfirmOpen}
         onOpenChange={setDeleteWsConfirmOpen}
-        title={`Delete "${activeWorkspace?.name ?? 'workspace'}"?`}
-        description="All widget layouts inside this workspace will be permanently removed."
-        confirmLabel="Delete Workspace"
+        title={copy.deleteWorkspaceTitle(activeWorkspace?.name ?? '')}
+        description={copy.deleteWorkspaceDesc}
+        confirmLabel={copy.deleteWorkspaceBtn}
         danger
         onConfirm={() => (activeWorkspace ? deleteWorkspace(activeWorkspace.id) : Promise.resolve())}
       />

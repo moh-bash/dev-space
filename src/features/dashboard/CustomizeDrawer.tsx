@@ -83,7 +83,7 @@ export const CustomizeDrawer: React.FC = () => {
   );
   const allEngines = useMemo(() => getAllSearchEngines(customEngines), [customEngines]);
 
-  const sectionLabels: Record<HomepageSectionId, { title: string; desc: string }> = {
+  const sectionLabels: Partial<Record<HomepageSectionId, { title: string; desc: string }>> = {
     hero: { title: copy.secHeroTitle, desc: copy.secHeroDesc },
     search: { title: copy.secSearchTitle, desc: copy.secSearchDesc },
     dhikr: { title: copy.secDhikrTitle, desc: copy.secDhikrDesc },
@@ -93,10 +93,11 @@ export const CustomizeDrawer: React.FC = () => {
     widgets: { title: copy.secWidgetsTitle, desc: copy.secWidgetsDesc },
   };
 
-  const sections: HomepageSectionConfig[] =
+  const sections: HomepageSectionConfig[] = (
     preferences.homepageSections && preferences.homepageSections.length > 0
       ? preferences.homepageSections
-      : DEFAULT_HOMEPAGE_SECTIONS;
+      : DEFAULT_HOMEPAGE_SECTIONS
+  ).filter((s) => Boolean(sectionLabels[s.id]));
 
   const updateSectionList = (next: HomepageSectionConfig[]) => {
     void updatePreferences({ homepageSections: next });
@@ -370,6 +371,7 @@ export const CustomizeDrawer: React.FC = () => {
                 <div className="space-y-1.5">
                   {sections.map((section, idx) => {
                     const meta = sectionLabels[section.id];
+                    if (!meta) return null;
                     return (
                       <div
                         key={section.id}

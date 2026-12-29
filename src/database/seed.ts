@@ -85,6 +85,9 @@ export const DEFAULT_PREFERENCES: UserPreferences = {
   startupSoundMode: 'chime',
   startupSoundAyah: '1:1',
   startupSoundVolume: 0.6,
+  activityWatchEnabled: false,
+  activityWatchUrl: 'http://localhost:5600',
+  activityWatchSyncPomodoro: true,
 };
 
 export function createDefaultShortcuts(now = Date.now()): ShortcutItem[] {

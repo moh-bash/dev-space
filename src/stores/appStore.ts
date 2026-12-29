@@ -12,7 +12,12 @@ import {
   workspaceRepo,
 } from '@/src/database/repositories';
 import { generateId } from '@/src/lib/security';
-import { getDailyWallpaper, getRandomWallpaper } from '@/src/lib/wallpapers';
+import {
+  CURATED_WALLPAPERS,
+  downloadWallpaperAsDataUrl,
+  getDailyWallpaper,
+  getRandomWallpaper,
+} from '@/src/lib/wallpapers';
 import type {
   AppLanguage,
   AppSection,
@@ -622,11 +627,54 @@ export const useAppStore = create<AppState>((set, get) => ({
   },
 
   applyRemoteWallpaper: async (url) => {
+    const isAr = get().preferences.language === 'ar';
+    const existing = await wallpaperRepo.findBySourceUrl(url);
+    if (existing) {
+      await get().updatePreferences({
+        wallpaperMode: 'local',
+        wallpaperId: existing.id,
+        wallpaperUrl: url,
+      });
+      get().addToast({
+        title: isAr ? 'تم تحميل الخلفية من جهازك فوراً' : 'Loaded wallpaper from local cache',
+        description: existing.name,
+        variant: 'info',
+      });
+      return;
+    }
+
+    // Apply immediately so user gets instant feedback
     await get().updatePreferences({
       wallpaperMode: 'remote',
       wallpaperUrl: url,
       wallpaperId: '',
     });
+
+    // Download & cache locally in background for instant offline startup next time
+    const downloaded = await downloadWallpaperAsDataUrl(url);
+    if (downloaded && get().preferences.wallpaperUrl === url) {
+      const curated = CURATED_WALLPAPERS.find((w) => w.url === url);
+      const recordName = curated ? (isAr ? curated.titleAr : curated.titleEn) : 'Cached Wallpaper';
+      const saved = await wallpaperRepo.add({
+        name: recordName,
+        mimeType: downloaded.mimeType,
+        dataUrl: downloaded.dataUrl,
+        sizeBytes: downloaded.sizeBytes,
+        sourceUrl: url,
+      });
+      const localWallpapers = await wallpaperRepo.list();
+      set({ localWallpapers });
+      await get().updatePreferences({
+        wallpaperMode: 'local',
+        wallpaperId: saved.id,
+        wallpaperUrl: url,
+      });
+      get().addToast({
+        title: isAr ? 'تم حفظ الخلفية محلياً للتحميل السريع' : 'Wallpaper cached locally',
+        description: recordName,
+        variant: 'success',
+      });
+    }
   },
 
   applyLocalWallpaper: async (id) => {
@@ -648,17 +696,13 @@ export const useAppStore = create<AppState>((set, get) => ({
   shuffleFreeWallpaper: async () => {
     const current = get().preferences.wallpaperUrl;
     const next = getRandomWallpaper(current);
-    await get().updatePreferences({
-      wallpaperMode: 'remote',
-      wallpaperUrl: next.url,
-      wallpaperId: '',
-    });
     const isAr = get().preferences.language === 'ar';
     get().addToast({
       title: isAr ? `تم تغيير الخلفية: ${next.titleAr}` : `Wallpaper: ${next.titleEn}`,
       description: `${next.credit} · ${next.source}`,
       variant: 'info',
     });
+    await get().applyRemoteWallpaper(next.url);
   },
 
   setLanguage: async (language) => {

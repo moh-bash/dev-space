@@ -5,6 +5,8 @@ import {
   cacheRepo,
   noteRepo,
   preferencesRepo,
+  readLaterRepo,
+  rssFeedsRepo,
   searchEngineRepo,
   shortcutRepo,
   wallpaperRepo,
@@ -42,6 +44,16 @@ describe('Backup Validation & Versioned Migrations', () => {
       mimeType: 'audio/mpeg',
       sizeBytes: 256,
     });
+    await readLaterRepo.create({
+      title: 'Offline-first patterns',
+      url: 'https://example.com/offline-first',
+      category: 'Article',
+    });
+    await rssFeedsRepo.add({
+      name: 'HN',
+      url: 'https://hnrss.org/frontpage',
+      category: 'Tech',
+    });
     await cacheRepo.set('stale:key', { ok: true }, 60_000);
     const exported = await backupRepo.exportBackup();
     const raw = JSON.stringify(exported);
@@ -55,6 +67,8 @@ describe('Backup Validation & Versioned Migrations', () => {
     expect((await searchEngineRepo.list()).length).toBe(0);
     expect((await wallpaperRepo.list()).length).toBe(0);
     expect((await adhanAudioRepo.list()).length).toBe(0);
+    expect((await readLaterRepo.list()).length).toBe(0);
+    expect((await rssFeedsRepo.list()).length).toBe(0);
 
     await cacheRepo.set('pre-restore:key', { old: true }, 60_000);
     if (validated.valid) {
@@ -66,6 +80,8 @@ describe('Backup Validation & Versioned Migrations', () => {
     expect((await searchEngineRepo.list()).some((e) => e.name === 'Kagi')).toBe(true);
     expect((await wallpaperRepo.list()).some((w) => w.name === 'Local Desk')).toBe(true);
     expect((await adhanAudioRepo.list()).some((a) => a.name === 'My Adhan')).toBe(true);
+    expect((await readLaterRepo.list()).some((r) => r.title === 'Offline-first patterns')).toBe(true);
+    expect((await rssFeedsRepo.list()).some((f) => f.name === 'HN')).toBe(true);
     expect(await cacheRepo.count()).toBe(0);
   });
 
@@ -127,6 +143,9 @@ describe('Backup Validation & Versioned Migrations', () => {
     expect(validated.backup.data.shortcuts).toEqual([]);
     expect(validated.backup.data.searchEngines).toEqual([]);
     expect(validated.backup.data.wallpapers).toEqual([]);
+    expect(validated.backup.data.readLater).toEqual([]);
+    expect(validated.backup.data.chromeBookmarks).toEqual([]);
+    expect(validated.backup.data.rssFeeds).toEqual([]);
 
     await backupRepo.restoreBackup(validated.backup);
     const workspaces = await workspaceRepo.list();

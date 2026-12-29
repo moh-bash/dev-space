@@ -1,0 +1,24 @@
+{
+  "version": "1.1.0",
+  "releasedAt": "2026-12-29",
+  "schemaVersion": 7,
+  "updateUrl": "https://dev-space-hazel.vercel.app/",
+  "notesAr": [
+    "تشغيل صوت القرآن الكريم بدون أي فاصل زمني بين الآيات مع التحميل المسبق الذكي ووضع التركيز الكامل.",
+    "وضع التركيز الكامل في بومودورو مع أصوات محيطية مدمجة بدون إنترنت (مطر، هدوء ليلي، ضوضاء بيضاء).",
+    "ويدجت قائمة القراءة السريعة (Read Later) مع التصنيفات والبحث السريع وحالة القراءة (IndexedDB v7).",
+    "إمكانية طي وفتح شريط أوقات الصلاة لعرض الصلاة القادمة فقط.",
+    "إصلاح تداخل الشريط السفلي مع اختصارات الوصول السريع وتحسين التجاوب مع الشاشات.",
+    "عرض مساحة التخزين الفعلية وتفعيل التخزين الدائم مع تتبع تاريخ آخر نسخة احتياطية.",
+    "نظام التحقق من تحديثات الإضافة وتحميل ملفات التحديث مباشرة من الإعدادات."
+  ],
+  "notesEn": [
+    "Gapless Quran audio playback with dual-deck preloading and centered Focus Listening Mode.",
+    "Pomodoro Focus Mode sanctuary with built-in offline ambient sounds (Rain, Night Calm, White Noise).",
+    "New Read Later quick reading list widget with categories, live search, and read tracking (IndexedDB v7).",
+    "Collapsible Prayer Times bar to toggle between all daily prayers and next-prayer-only compact mode.",
+    "Fixed floating bottom dock overlap over Quick Access shortcuts and improved responsive layout spacing.",
+    "Live IndexedDB storage quota meter, persistent storage toggle, and last backup timestamp tracking.",
+    "Built-in extension update checker with version changelog and direct manifest re-download."
+  ]
+}

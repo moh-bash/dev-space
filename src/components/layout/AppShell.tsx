@@ -189,17 +189,23 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
 
       {/* Main Content */}
       <main
-        className={`relative z-10 flex-1 px-4 sm:px-6 pb-32 ${
-          isStartPage ? 'pt-12 sm:pt-14' : 'pt-16 sm:pt-20'
+        className={`relative z-10 flex-1 px-4 sm:px-6 pb-36 sm:pb-40 ${
+          isStartPage ? 'pt-14 sm:pt-16' : 'pt-16 sm:pt-20'
         }`}
       >
         <div className="mx-auto max-w-[1440px] ds-fade-in">{children}</div>
       </main>
 
+      {/* Soft bottom safe-zone scrim so scrolled cards never visually clash with the dock */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none fixed inset-x-0 bottom-0 z-20 h-20 bg-gradient-to-t from-[var(--bg-main)]/85 via-[var(--bg-main)]/35 to-transparent"
+      />
+
       {/* Bottom Floating Glass Dock (Browser Start Page Dock) */}
       <nav
         aria-label="Start page dock"
-        className="fixed bottom-4 left-1/2 z-30 flex -translate-x-1/2 items-center gap-1 rounded-2xl ds-glass p-1.5 shadow-[0_14px_40px_-10px_rgba(0,0,0,0.55)]"
+        className="fixed bottom-3 left-1/2 z-30 flex max-w-[calc(100vw-1.5rem)] -translate-x-1/2 items-center gap-1 overflow-x-auto rounded-2xl ds-glass p-1.5 shadow-[0_14px_40px_-10px_rgba(0,0,0,0.55)]"
       >
         {dockItems.map(({ id, label, Icon }) => {
           const active = activeSection === id;
@@ -211,7 +217,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
               aria-label={label}
               aria-current={active ? 'page' : undefined}
               onClick={() => setSection(id)}
-              className={`group relative flex h-10 items-center justify-center gap-1.5 rounded-xl px-2.5 sm:px-3 text-xs font-medium cursor-pointer transition-all ${
+              className={`group relative flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-xl px-2.5 sm:px-3 text-xs font-medium cursor-pointer transition-all ${
                 active
                   ? 'bg-[var(--accent-primary)] text-white shadow-sm'
                   : 'text-[var(--text-primary)]/80 hover:bg-white/10 hover:text-[var(--text-primary)]'
@@ -223,7 +229,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
           );
         })}
 
-        <span className="mx-0.5 h-5 w-px bg-[var(--border-default)]/60" aria-hidden="true" />
+        <span className="mx-0.5 h-5 w-px shrink-0 bg-[var(--border-default)]/60" aria-hidden="true" />
 
         <button
           type="button"
@@ -231,7 +237,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
           aria-label="Settings"
           aria-current={activeSection === 'settings' ? 'page' : undefined}
           onClick={() => setSection('settings')}
-          className={`flex h-10 w-10 items-center justify-center rounded-xl cursor-pointer transition-all ${
+          className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl cursor-pointer transition-all ${
             activeSection === 'settings'
               ? 'bg-[var(--accent-primary)] text-white shadow-sm'
               : 'text-[var(--text-primary)]/80 hover:bg-white/10 hover:text-[var(--text-primary)]'

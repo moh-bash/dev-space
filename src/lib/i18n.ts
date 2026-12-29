@@ -206,6 +206,41 @@ export interface Translations {
   // GitHub profile setting
   githubProfileLabel: string;
   githubProfileHint: string;
+  // Workspace controls & modals (full AR translation)
+  layoutGrid: string;
+  layoutColumns: string;
+  layoutSections: string;
+  editModeBanner: string;
+  hiddenLabel: (count: number) => string;
+  showLabel: string;
+  noWidgetsTitle: string;
+  noWidgetsDesc: string;
+  openWidgetStudio: string;
+  addWidgetModalTitle: string;
+  addWidgetModalDesc: (wsName: string) => string;
+  searchWidgetsPlaceholder: string;
+  addLabel: string;
+  createWorkspaceTitle: string;
+  createWorkspaceDesc: string;
+  workspaceNameLabel: string;
+  workspaceNamePlaceholder: string;
+  descriptionLabel: string;
+  descriptionPlaceholder: string;
+  renameWorkspaceTitle: string;
+  saveWorkspace: string;
+  configureLabel: (name: string) => string;
+  customTitleLabel: string;
+  resetDefaultsLabel: string;
+  doneLabel: string;
+  restoreLayoutTitle: string;
+  restoreLayoutDesc: string;
+  deleteWorkspaceTitle: (name: string) => string;
+  deleteWorkspaceDesc: string;
+  deleteWorkspaceBtn: string;
+  apiExplorerLauncher: string;
+  // Wallpaper auto-cache note
+  wallpaperAutoCacheNote: string;
+  wallpaperCachedLocally: string;
 }
 
 const EN: Translations = {
@@ -264,7 +299,7 @@ const EN: Translations = {
   closeDrawer: 'Close customize drawer',
   sectionGreetingClock: 'Greeting & Clock',
   displayNameLabel: 'Display name (optional)',
-  displayNamePlaceholder: 'e.g. Bashir',
+  displayNamePlaceholder: 'e.g. Mohammad',
   use24hClock: 'Use 24-hour clock',
   showSeconds: 'Show seconds',
   sectionLanguage: 'Language',
@@ -405,6 +440,39 @@ const EN: Translations = {
   uiLivePreview: 'Live Preview',
   githubProfileLabel: 'GitHub Username',
   githubProfileHint: 'Used by the GitHub Profile plugin to display your stats and repos.',
+  layoutGrid: 'Grid',
+  layoutColumns: 'Columns',
+  layoutSections: 'Sections',
+  editModeBanner: 'Edit Mode active — drag widgets by their grip handle to reorder, resize from the header, or lock positions.',
+  hiddenLabel: (n) => `Hidden (${n}):`,
+  showLabel: 'Show',
+  noWidgetsTitle: 'This workspace has no visible widgets',
+  noWidgetsDesc: 'Add productivity, news, or developer widgets from the catalog to build your workflow.',
+  openWidgetStudio: 'Open Widget Studio',
+  addWidgetModalTitle: 'Add Widget to Workspace',
+  addWidgetModalDesc: (ws) => `Adding to ${ws}`,
+  searchWidgetsPlaceholder: 'Search widgets by name or category...',
+  addLabel: 'Add',
+  createWorkspaceTitle: 'Create Workspace',
+  createWorkspaceDesc: 'Workspaces keep independent widget layouts and settings.',
+  workspaceNameLabel: 'Workspace Name',
+  workspaceNamePlaceholder: 'e.g. Freelance, Research, DevOps',
+  descriptionLabel: 'Description',
+  descriptionPlaceholder: 'Optional short description',
+  renameWorkspaceTitle: 'Rename Workspace',
+  saveWorkspace: 'Save Workspace',
+  configureLabel: (name) => `Configure ${name}`,
+  customTitleLabel: 'Custom Title',
+  resetDefaultsLabel: 'Reset Defaults',
+  doneLabel: 'Done',
+  restoreLayoutTitle: 'Restore Default Workspace Layout?',
+  restoreLayoutDesc: 'This replaces the current workspace widget layout with the default starter arrangement.',
+  deleteWorkspaceTitle: (name) => `Delete "${name}"?`,
+  deleteWorkspaceDesc: 'All widget layouts inside this workspace will be permanently removed.',
+  deleteWorkspaceBtn: 'Delete Workspace',
+  apiExplorerLauncher: 'API Explorer',
+  wallpaperAutoCacheNote: 'Selected wallpapers are automatically saved on your device (when allowed by the host) for instant offline loading.',
+  wallpaperCachedLocally: 'Saved locally for fast loading',
 };
 
 const AR: Translations = {
@@ -463,7 +531,7 @@ const AR: Translations = {
   closeDrawer: 'إغلاق لوحة التخصيص',
   sectionGreetingClock: 'التحية والساعة',
   displayNameLabel: 'الاسم الظاهر (اختياري)',
-  displayNamePlaceholder: 'مثال: بشير',
+  displayNamePlaceholder: 'مثال: محمد',
   use24hClock: 'استخدام نظام 24 ساعة',
   showSeconds: 'إظهار الثواني',
   sectionLanguage: 'اللغة / Language',
@@ -604,6 +672,39 @@ const AR: Translations = {
   uiLivePreview: 'معاينة مباشرة',
   githubProfileLabel: 'اسم مستخدم GitHub',
   githubProfileHint: 'يُستخدم في إضافة الملف الشخصي لـ GitHub لعرض إحصائياتك ومستودعاتك.',
+  layoutGrid: 'شبكة',
+  layoutColumns: 'أعمدة',
+  layoutSections: 'أقسام',
+  editModeBanner: 'وضع التعديل مفعل — اسحب الويدجت لإعادة الترتيب، غيّر الحجم من الشريط العلوي، أو اقفل المواقع.',
+  hiddenLabel: (n) => `مخفية (${n}):`,
+  showLabel: 'إظهار',
+  noWidgetsTitle: 'لا توجد ويدجت ظاهرة في مساحة العمل هذه',
+  noWidgetsDesc: 'أضف ويدجت الإنتاجية أو الأخبار أو المطورين من الكتالوج لبناء مساحتك.',
+  openWidgetStudio: 'فتح استوديو الويدجت',
+  addWidgetModalTitle: 'إضافة ويدجت إلى مساحة العمل',
+  addWidgetModalDesc: (ws) => `الإضافة إلى ${ws}`,
+  searchWidgetsPlaceholder: 'ابحث عن ويدجت بالاسم أو التصنيف...',
+  addLabel: 'إضافة',
+  createWorkspaceTitle: 'إنشاء مساحة عمل جديدة',
+  createWorkspaceDesc: 'تحتفظ كل مساحة عمل بتخطيطها وإعداداتها المستقلة.',
+  workspaceNameLabel: 'اسم مساحة العمل',
+  workspaceNamePlaceholder: 'مثال: العمل الحر، البحث، DevOps',
+  descriptionLabel: 'الوصف',
+  descriptionPlaceholder: 'وصف قصير اختياري',
+  renameWorkspaceTitle: 'إعادة تسمية مساحة العمل',
+  saveWorkspace: 'حفظ مساحة العمل',
+  configureLabel: (name) => `إعداد ${name}`,
+  customTitleLabel: 'عنوان مخصص',
+  resetDefaultsLabel: 'استعادة الافتراضي',
+  doneLabel: 'تم',
+  restoreLayoutTitle: 'استعادة التخطيط الافتراضي؟',
+  restoreLayoutDesc: 'سيستبدل هذا تخطيط الويدجت الحالي بالترتيب الافتراضي الأولي.',
+  deleteWorkspaceTitle: (name) => `حذف «${name}»؟`,
+  deleteWorkspaceDesc: 'سيتم حذف جميع تخطيطات الويدجت داخل مساحة العمل هذه نهائياً.',
+  deleteWorkspaceBtn: 'حذف مساحة العمل',
+  apiExplorerLauncher: 'مستكشف API',
+  wallpaperAutoCacheNote: 'يتم تنزيل الخلفية المختارة وحفظها تلقائياً على جهازك (عندما يسمح المصدر) لتظهر بسرعة فائقة وحتى دون إنترنت.',
+  wallpaperCachedLocally: 'محفوظة محلياً للتحميل السريع',
 };
 
 export function t(lang: AppLanguage | undefined): Translations {

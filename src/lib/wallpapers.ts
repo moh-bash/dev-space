@@ -220,3 +220,37 @@ export function translateShortcutCategory(cat: ShortcutCategory | 'All' | 'Favor
   };
   return map[cat] ?? cat;
 }
+
+/**
+ * Fetches an HTTPS wallpaper image and converts it to a data URL so it can be
+ * cached locally in IndexedDB for instant offline startup. Returns null when
+ * blocked by CORS, offline, or exceeding MAX_LOCAL_WALLPAPER_BYTES.
+ */
+export async function downloadWallpaperAsDataUrl(
+  rawUrl: string,
+): Promise<{ dataUrl: string; mimeType: string; sizeBytes: number } | null> {
+  const check = validateWallpaperUrl(rawUrl);
+  if (!check.valid) return null;
+  try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 10_000);
+    const res = await fetch(rawUrl.trim(), { signal: controller.signal, mode: 'cors' });
+    clearTimeout(timer);
+    if (!res.ok) return null;
+    const blob = await res.blob();
+    if (!blob.type.startsWith('image/')) return null;
+    if (blob.size <= 0 || blob.size > MAX_LOCAL_WALLPAPER_BYTES) return null;
+    const dataUrl = await new Promise<string>((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () =>
+        typeof reader.result === 'string' ? resolve(reader.result) : reject(new Error('Invalid data URL'));
+      reader.onerror = () => reject(new Error('FileReader failed'));
+      reader.readAsDataURL(blob);
+    });
+    if (!dataUrl.startsWith('data:image/')) return null;
+    return { dataUrl, mimeType: blob.type, sizeBytes: blob.size };
+  } catch {
+    return null;
+  }
+}
+

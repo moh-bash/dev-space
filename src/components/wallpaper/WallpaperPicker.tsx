@@ -222,9 +222,11 @@ export const WallpaperPicker: React.FC = () => {
 
           <div className="grid max-h-56 grid-cols-2 gap-2 overflow-y-auto pe-1">
             {CURATED_WALLPAPERS.map((wp) => {
+              const isCached = localWallpapers.some((lw) => lw.sourceUrl === wp.url);
               const active =
-                preferences.wallpaperMode === 'remote' &&
-                preferences.wallpaperUrl === wp.url;
+                (preferences.wallpaperMode === 'remote' && preferences.wallpaperUrl === wp.url) ||
+                (preferences.wallpaperMode === 'local' &&
+                  localWallpapers.some((lw) => lw.id === preferences.wallpaperId && lw.sourceUrl === wp.url));
               return (
                 <button
                   key={wp.id}
@@ -242,10 +244,18 @@ export const WallpaperPicker: React.FC = () => {
                     loading="lazy"
                     className="h-16 w-full object-cover transition-transform duration-200 group-hover:scale-105"
                   />
-                  <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/80 via-black/40 to-transparent px-2 py-1">
+                  <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/80 via-black/40 to-transparent px-2 py-1 flex items-center justify-between gap-1">
                     <p className="truncate text-[10px] font-medium text-white">
                       {getWallpaperTitle(wp, lang)}
                     </p>
+                    {isCached && (
+                      <span
+                        title={copy.wallpaperCachedLocally}
+                        className="shrink-0 rounded bg-emerald-500/80 px-1 py-0.5 text-[8px] font-semibold text-white"
+                      >
+                        {lang === 'ar' ? 'محفوظة' : 'Cached'}
+                      </span>
+                    )}
                   </div>
                   {active && (
                     <span className="absolute end-1.5 top-1.5 flex h-4 w-4 items-center justify-center rounded-full bg-[var(--accent-primary)] text-white">
@@ -256,6 +266,10 @@ export const WallpaperPicker: React.FC = () => {
               );
             })}
           </div>
+
+          <p className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-secondary)]/65 px-2.5 py-1.5 text-[10px] leading-relaxed text-[var(--text-muted)]">
+            {copy.wallpaperAutoCacheNote}
+          </p>
 
           {/* Paste custom free wallpaper HTTPS URL */}
           <form onSubmit={handleApplyUrl} className="space-y-1.5">

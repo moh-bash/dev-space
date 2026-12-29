@@ -1,6 +1,8 @@
 import React from 'react';
 import {
+  Activity,
   Bookmark,
+  BookMarked,
   BookOpen,
   CheckSquare,
   Clock,
@@ -19,6 +21,7 @@ import {
   MoonStar,
   Newspaper,
   Package,
+  Rss,
   Search,
   Sparkles,
   Tag,
@@ -28,7 +31,9 @@ import {
 } from 'lucide-react';
 
 const ICON_MAP: Record<string, React.ComponentType<{ className?: string }>> = {
+  Activity,
   Bookmark,
+  BookMarked,
   BookOpen,
   CheckSquare,
   Clock,
@@ -47,6 +52,7 @@ const ICON_MAP: Record<string, React.ComponentType<{ className?: string }>> = {
   MoonStar,
   Newspaper,
   Package,
+  Rss,
   Search,
   Sparkles,
   Tag,

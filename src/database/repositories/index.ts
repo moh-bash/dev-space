@@ -12,10 +12,14 @@ import { validateSearchUrlTemplate } from '@/src/lib/searchEngines';
 import { validateWallpaperUrl } from '@/src/lib/wallpapers';
 import type {
   BookmarkItem,
+  ChromeBookmarkFolder,
   CollectionItem,
   CustomSearchEngineRecord,
   GoalItem,
   NoteItem,
+  ReadLaterCategory,
+  ReadLaterItem,
+  RssFeedSource,
   SavedApiRequest,
   SavedPackage,
   SavedRepository,
@@ -216,6 +220,57 @@ export const bookmarkRepo = {
   },
   async remove(id: string): Promise<void> {
     await db.bookmarks.delete(id);
+  },
+};
+
+export const readLaterRepo = {
+  async list(): Promise<ReadLaterItem[]> {
+    return db.readLater.orderBy('createdAt').reverse().toArray();
+  },
+  async create(input: {
+    title: string;
+    url: string;
+    category?: ReadLaterCategory;
+    note?: string;
+  }): Promise<ReadLaterItem> {
+    const trimmedUrl = input.url.trim();
+    if (!isSafeHttpUrl(trimmedUrl)) {
+      throw new Error('URL must start with http:// or https://');
+    }
+    const now = Date.now();
+    let fallbackTitle = trimmedUrl;
+    try {
+      fallbackTitle = new URL(trimmedUrl).hostname.replace(/^www\./, '');
+    } catch {
+      // keep trimmedUrl
+    }
+    const item: ReadLaterItem = {
+      id: generateId('rl'),
+      title: input.title.trim() || fallbackTitle,
+      url: trimmedUrl,
+      category: input.category ?? 'Article',
+      note: input.note?.trim() ?? '',
+      read: false,
+      createdAt: now,
+      updatedAt: now,
+    };
+    await db.readLater.put(item);
+    return item;
+  },
+  async toggleRead(id: string): Promise<void> {
+    const item = await db.readLater.get(id);
+    if (!item) return;
+    await db.readLater.update(id, { read: !item.read, updatedAt: Date.now() });
+  },
+  async update(id: string, patch: Partial<Omit<ReadLaterItem, 'id' | 'createdAt'>>): Promise<void> {
+    if (patch.url !== undefined && !isSafeHttpUrl(patch.url.trim())) {
+      throw new Error('URL must start with http:// or https://');
+    }
+    const sanitized = patch.url !== undefined ? { ...patch, url: patch.url.trim() } : patch;
+    await db.readLater.update(id, { ...sanitized, updatedAt: Date.now() });
+  },
+  async remove(id: string): Promise<void> {
+    await db.readLater.delete(id);
   },
 };
 
@@ -504,6 +559,7 @@ export const wallpaperRepo = {
     mimeType: string;
     dataUrl: string;
     sizeBytes: number;
+    sourceUrl?: string;
   }): Promise<StoredWallpaperRecord> {
     if (!input.dataUrl.startsWith('data:image/')) {
       throw new Error('Only image data URLs are allowed for local wallpapers.');
@@ -514,13 +570,77 @@ export const wallpaperRepo = {
       mimeType: input.mimeType,
       dataUrl: input.dataUrl,
       sizeBytes: input.sizeBytes,
+      sourceUrl: input.sourceUrl,
       createdAt: Date.now(),
     };
     await db.wallpapers.put(record);
     return record;
   },
+  async findBySourceUrl(sourceUrl: string): Promise<StoredWallpaperRecord | undefined> {
+    const all = await db.wallpapers.toArray();
+    return all.find((w) => w.sourceUrl === sourceUrl);
+  },
   async remove(id: string): Promise<void> {
     await db.wallpapers.delete(id);
+  },
+};
+
+export const chromeBookmarksRepo = {
+  async list(): Promise<ChromeBookmarkFolder[]> {
+    return db.chromeBookmarks.orderBy('createdAt').toArray();
+  },
+  async replaceAll(folders: ChromeBookmarkFolder[]): Promise<void> {
+    await db.transaction('rw', db.chromeBookmarks, async () => {
+      await db.chromeBookmarks.clear();
+      if (folders.length > 0) {
+        await db.chromeBookmarks.bulkPut(folders);
+      }
+    });
+  },
+  async saveFolder(folder: ChromeBookmarkFolder): Promise<void> {
+    await db.chromeBookmarks.put(folder);
+  },
+  async removeFolder(id: string): Promise<void> {
+    await db.chromeBookmarks.delete(id);
+  },
+  async clear(): Promise<void> {
+    await db.chromeBookmarks.clear();
+  },
+};
+
+export const rssFeedsRepo = {
+  async list(): Promise<RssFeedSource[]> {
+    return db.rssFeeds.orderBy('createdAt').toArray();
+  },
+  async add(input: { name: string; url: string; category?: string }): Promise<RssFeedSource> {
+    const trimmedUrl = input.url.trim();
+    if (!isSafeHttpUrl(trimmedUrl)) {
+      throw new Error('RSS feed URL must start with http:// or https://');
+    }
+    const item: RssFeedSource = {
+      id: generateId('rss'),
+      name: input.name.trim() || trimmedUrl,
+      url: trimmedUrl,
+      category: input.category?.trim() || 'Tech',
+      enabled: true,
+      createdAt: Date.now(),
+    };
+    await db.rssFeeds.put(item);
+    return item;
+  },
+  async toggle(id: string): Promise<void> {
+    const item = await db.rssFeeds.get(id);
+    if (!item) return;
+    await db.rssFeeds.update(id, { enabled: !item.enabled });
+  },
+  async remove(id: string): Promise<void> {
+    await db.rssFeeds.delete(id);
+  },
+  async seedIfEmpty(defaults: RssFeedSource[]): Promise<RssFeedSource[]> {
+    const count = await db.rssFeeds.count();
+    if (count > 0) return this.list();
+    await db.rssFeeds.bulkPut(defaults);
+    return defaults;
   },
 };
 
@@ -667,6 +787,17 @@ const BookmarkSchema = z.object({
   updatedAt: z.number(),
 });
 
+const ReadLaterSchema = z.object({
+  id: z.string().min(1),
+  title: z.string().min(1),
+  url: SafeUrlSchema,
+  category: z.enum(['Article', 'Docs', 'Video', 'Tool', 'Research']).default('Article'),
+  note: z.string().default(''),
+  read: z.boolean().default(false),
+  createdAt: z.number(),
+  updatedAt: z.number(),
+});
+
 const NoteSchema = z.object({
   id: z.string().min(1),
   title: z.string().min(1),
@@ -789,8 +920,32 @@ const CustomSearchEngineSchema = z.object({
 });
 
 const HomepageSectionConfigSchema = z.object({
-  id: z.enum(['hero', 'search', 'dhikr', 'prayer', 'quick-access', 'quick-tools', 'widgets']),
+  id: z.enum(['hero', 'search', 'bookmarks-bar', 'dhikr', 'prayer', 'quick-access', 'quick-tools', 'widgets']),
   enabled: z.boolean(),
+});
+
+const ChromeBookmarkLinkSchema = z.object({
+  id: z.string().min(1),
+  title: z.string().min(1),
+  url: SafeUrlSchema,
+});
+
+const ChromeBookmarkFolderSchema = z.object({
+  id: z.string().min(1),
+  name: z.string().min(1),
+  color: z.string().optional(),
+  isGroup: z.boolean().optional(),
+  links: z.array(ChromeBookmarkLinkSchema).default([]),
+  createdAt: z.number(),
+});
+
+const RssFeedSourceSchema = z.object({
+  id: z.string().min(1),
+  name: z.string().min(1),
+  url: SafeUrlSchema,
+  category: z.string().default('Tech'),
+  enabled: z.boolean().default(true),
+  createdAt: z.number(),
 });
 
 const StoredWallpaperSchema = z.object({
@@ -801,6 +956,7 @@ const StoredWallpaperSchema = z.object({
     message: 'Wallpaper must be a valid image data URL.',
   }),
   sizeBytes: z.number().int().min(0),
+  sourceUrl: z.string().optional(),
   createdAt: z.number(),
 });
 
@@ -883,6 +1039,10 @@ const UserPreferencesSchema = z.object({
   startupSoundMode: z.enum(['off', 'chime', 'ayah']).optional(),
   startupSoundAyah: z.string().max(16).optional(),
   startupSoundVolume: z.number().min(0).max(1).optional(),
+  activityWatchEnabled: z.boolean().optional(),
+  activityWatchUrl: z.string().max(200).optional(),
+  activityWatchSyncPomodoro: z.boolean().optional(),
+  bookmarksBarCompact: z.boolean().optional(),
 });
 
 const BackupSchema = z.object({
@@ -905,6 +1065,9 @@ const BackupSchema = z.object({
     searchEngines: z.array(CustomSearchEngineSchema).default([]),
     wallpapers: z.array(StoredWallpaperSchema).default([]),
     adhanAudio: z.array(StoredAudioSchema).default([]),
+    readLater: z.array(ReadLaterSchema).default([]),
+    chromeBookmarks: z.array(ChromeBookmarkFolderSchema).default([]),
+    rssFeeds: z.array(RssFeedSourceSchema).default([]),
     userPreferences: UserPreferencesSchema.optional(),
   }),
 });
@@ -984,6 +1147,17 @@ export function migrateBackupPayload(raw: unknown): unknown {
     if (!Array.isArray(rawData.adhanAudio)) rawData.adhanAudio = [];
   }
 
+  // v6 -> v7: Read Later quick reading list table
+  if (version < 7) {
+    if (!Array.isArray(rawData.readLater)) rawData.readLater = [];
+  }
+
+  // v7 -> v8: Chrome bookmarks bar folders & custom RSS feeds
+  if (version < 8) {
+    if (!Array.isArray(rawData.chromeBookmarks)) rawData.chromeBookmarks = [];
+    if (!Array.isArray(rawData.rssFeeds)) rawData.rssFeeds = [];
+  }
+
   return {
     ...candidate,
     schemaVersion: DB_SCHEMA_VERSION,
@@ -1009,6 +1183,9 @@ export const backupRepo = {
       searchEngines,
       wallpapers,
       adhanAudio,
+      readLater,
+      chromeBookmarks,
+      rssFeeds,
       userPreferences,
     ] = await Promise.all([
       db.workspaces.toArray(),
@@ -1026,6 +1203,9 @@ export const backupRepo = {
       db.searchEngines.orderBy('order').toArray(),
       db.wallpapers.orderBy('createdAt').reverse().toArray(),
       db.adhanAudio.orderBy('createdAt').reverse().toArray(),
+      db.readLater.orderBy('createdAt').reverse().toArray(),
+      db.chromeBookmarks.orderBy('createdAt').toArray(),
+      db.rssFeeds.orderBy('createdAt').toArray(),
       preferencesRepo.get(),
     ]);
 
@@ -1049,6 +1229,9 @@ export const backupRepo = {
         searchEngines,
         wallpapers,
         adhanAudio,
+        readLater,
+        chromeBookmarks,
+        rssFeeds,
         userPreferences,
       },
     };
@@ -1115,6 +1298,9 @@ export const backupRepo = {
         db.searchEngines,
         db.wallpapers,
         db.adhanAudio,
+        db.readLater,
+        db.chromeBookmarks,
+        db.rssFeeds,
         db.userPreferences,
         db.cachedResponses,
       ],
@@ -1135,6 +1321,9 @@ export const backupRepo = {
           db.searchEngines.clear(),
           db.wallpapers.clear(),
           db.adhanAudio.clear(),
+          db.readLater.clear(),
+          db.chromeBookmarks.clear(),
+          db.rssFeeds.clear(),
           db.userPreferences.clear(),
           db.cachedResponses.clear(),
         ]);
@@ -1158,6 +1347,12 @@ export const backupRepo = {
           await db.wallpapers.bulkPut(backup.data.wallpapers as StoredWallpaperRecord[]);
         if (backup.data.adhanAudio.length)
           await db.adhanAudio.bulkPut(backup.data.adhanAudio as StoredAudioRecord[]);
+        if (backup.data.readLater?.length)
+          await db.readLater.bulkPut(backup.data.readLater as ReadLaterItem[]);
+        if (backup.data.chromeBookmarks?.length)
+          await db.chromeBookmarks.bulkPut(backup.data.chromeBookmarks as ChromeBookmarkFolder[]);
+        if (backup.data.rssFeeds?.length)
+          await db.rssFeeds.bulkPut(backup.data.rssFeeds as RssFeedSource[]);
         await db.userPreferences.put({
           ...DEFAULT_PREFERENCES,
           ...normalizedPrefs,
@@ -1186,6 +1381,9 @@ export const backupRepo = {
         db.searchEngines,
         db.wallpapers,
         db.adhanAudio,
+        db.readLater,
+        db.chromeBookmarks,
+        db.rssFeeds,
         db.userPreferences,
         db.cachedResponses,
       ],
@@ -1206,6 +1404,9 @@ export const backupRepo = {
           db.searchEngines.clear(),
           db.wallpapers.clear(),
           db.adhanAudio.clear(),
+          db.readLater.clear(),
+          db.chromeBookmarks.clear(),
+          db.rssFeeds.clear(),
           db.userPreferences.clear(),
           db.cachedResponses.clear(),
         ]);

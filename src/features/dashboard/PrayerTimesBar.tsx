@@ -1,5 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  ChevronDown,
+  ChevronUp,
   MapPin,
   RefreshCw,
   Square,
@@ -324,6 +326,44 @@ export const PrayerTimesBar: React.FC = () => {
                 className="flex h-7 w-7 items-center justify-center rounded-lg text-[var(--text-muted)] hover:bg-[var(--bg-card)]/60 hover:text-[var(--text-primary)] cursor-pointer transition-colors"
               >
                 <RefreshCw className={`h-3 w-3 ${loading ? 'animate-spin' : ''}`} />
+              </button>
+            )}
+            {data && (
+              <button
+                type="button"
+                onClick={() => void updatePreferences({ prayerShowAllTimes: !showAllTimes })}
+                title={
+                  showAllTimes
+                    ? isAr
+                      ? 'طي الأوقات وإظهار الصلاة القادمة فقط'
+                      : 'Collapse to next prayer only'
+                    : isAr
+                      ? 'إظهار جميع أوقات الصلاة'
+                      : 'Show all daily prayer times'
+                }
+                aria-expanded={showAllTimes}
+                aria-label={
+                  showAllTimes
+                    ? isAr
+                      ? 'طي أوقات الصلاة'
+                      : 'Collapse prayer times'
+                    : isAr
+                      ? 'توسيع أوقات الصلاة'
+                      : 'Expand prayer times'
+                }
+                className="inline-flex h-7 items-center gap-1 rounded-lg border border-[var(--border-subtle)] bg-white/[0.04] px-2 text-[11px] font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-card)]/70 hover:text-[var(--text-primary)] cursor-pointer transition-colors"
+              >
+                {showAllTimes ? (
+                  <>
+                    <ChevronUp className="h-3.5 w-3.5" />
+                    <span className="hidden sm:inline">{isAr ? 'طي' : 'Compact'}</span>
+                  </>
+                ) : (
+                  <>
+                    <ChevronDown className="h-3.5 w-3.5" />
+                    <span className="hidden sm:inline">{isAr ? 'الكل' : 'All'}</span>
+                  </>
+                )}
               </button>
             )}
           </div>

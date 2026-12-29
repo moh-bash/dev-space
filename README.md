@@ -1,43 +1,97 @@
-# DevSpace — Personal Developer Operating System
+# DevSpace — Local-First Developer Browser Start Page
 
-> "Your Workspace. Your Workflow. Your DevSpace."
+**DevSpace** is a privacy-first, offline-capable browser Start Page and personal developer workspace built with React, TypeScript, Tailwind CSS, Zustand, Dexie.js (IndexedDB), and Vite PWA. Everything runs locally inside your browser — no backend servers, no accounts, no tracking.
 
-DevSpace is a 100% frontend, local-first developer workspace built with React, TypeScript, Vite, Tailwind CSS, Dexie.js (IndexedDB), Zustand, dnd-kit, CodeMirror, Zod, and Vite PWA. No backend server, user account, or private API keys are required.
+Fully bilingual (**Arabic RTL & English LTR**) with 8 customizable UI surface styles, 4 themes, automatic local wallpaper caching, a custom Tech News RSS Reader, local **ActivityWatch** time-tracking integration, **Prayer Times & offline Makkah/Madinah Adhan**, a **gapless Quran Audio Player** with Focus Mode, and **26 modular drag-and-drop widgets**.
 
-## Key Capabilities
+---
 
-- **My Space & Visual Workspace Editor**: Create, rename, and delete independent workspaces (`Development`, `Learning`, `Personal`, or custom), switch between Grid, Column, and Section layouts, drag-and-drop or keyboard-reorder widgets, resize (`1×1`, `2×1`, `1×2`, `2×2`), lock positions, hide/restore, and configure validated per-widget settings.
-- **Extensible Widget Engine (20 Widgets)**:
-  - **Productivity**: Todo List, Quick Notes (debounced local auto-save), Bookmarks, Digital Clock, Pomodoro Timer (persisted across navigation and page reloads via wall-clock timestamps)
-  - **Developer**: GitHub Trending, GitHub Releases, npm Package Watcher, PyPI Package Explorer, GitHub Repository Search
-  - **News**: Hacker News, DEV Articles
-  - **Information**: Weather (Open-Meteo), World Clock
-  - **Resources**: Documentation Links, Learning Roadmaps, Cheat Sheets
-  - **Personal**: Daily Goals, Quick Links, Saved Snippets
-- **Developer Hub**: Filterable public feed for GitHub Trending, Releases, Repo Search, Hacker News, DEV Articles, npm, and PyPI with stale-response race protection and Save-to-Library actions.
-- **Offline Developer Tools**: JSON Formatter/Validator, Markdown Editor with XSS-safe preview, Regex Tester, Text Diff, Base64/URL/HTML Entity encoders, UUID/Random String/Lorem Ipsum/Timestamp generators, CSS Gradient/Shadow/Radius/Unit tools, and Color Palette & WCAG Contrast Checker.
-- **API Explorer**: Browser-based HTTP/HTTPS client with query params, headers, JSON body editor, abortable requests (`Cancel` + timeout), timing/size telemetry, CORS error guidance, local saved requests, and strict URL safety checks.
-- **Personal Library & Versioned Backup**: IndexedDB storage via Dexie.js (schema v3) with collections, tags, search, strict Zod-validated JSON export/restore, v1/v2 → v3 backup migration, transactional deletion cleanup, and recovery controls.
-- **PWA & Offline Support**: Installable Web App Manifest, Workbox service worker precaching + network-first API fallback, offline indicator, and update prompt.
+## Key Features
 
-## Security & Privacy Model
+### Start Page & Browser Experience
+- **Zero-Navbar Start Page Layout**: Clean hero greeting/clock, multi-engine central search bar (with custom HTTPS engines), floating bottom navigation dock, and live-customizable homepage section order.
+- **Automatic Local Wallpaper Caching**: Upload local images (up to 8 MB), pick from curated free galleries, or paste an HTTPS image URL. Remote wallpapers are automatically downloaded and cached in IndexedDB (when CORS permits) for instant, offline loading.
+- **Bilingual Arabic (RTL) & English (LTR)**: Full interface localization synced directly to `<html lang dir>`.
+- **8 UI Surface Styles & 4 Themes**: Glass, Blur, Paper, OneUI/Neumorphic, Candy, Minimal, Soft, and Neo-Brutal, plus Dark Premium, Midnight Blue, Graphite, and Light themes with custom accent colors, blur slider, border radius, and text scale.
+- **Chrome Start Page & New Tab Ready**: Works as a standard website, Chrome Startup Page, PWA, or 2-file Manifest V3 New Tab extension (no Chrome Web Store required). See [`docs/CHROME_EXTENSION.md`](docs/CHROME_EXTENSION.md).
 
-- **Zero Telemetry / Local-First Storage**: Personal data remains strictly inside your browser's IndexedDB (`devspace-local-db`) and `localStorage` timer/workspace state.
-- **API Explorer Safeguards**: Restricts requests to `http:` / `https:`, blocks embedded URL credentials, and rejects `localhost`, trailing-dot local hostnames, IPv4/IPv6 loopback (`127.0.0.0/8`, `::1`, `::ffff:127.0.0.1`, expanded/hex mapped variants), RFC 1918/6598 private networks, link-local metadata (`169.254.0.0/16`, `fe80::`), and numeric/octal/hex obfuscated IPs.
-- **Safe Rendering**: Markdown preview escapes HTML entities and validates external URLs via `sanitizeExternalUrl` (`http:` / `https:` only).
+### Productivity & Developer Integrations
+- **ActivityWatch Integration (`activity-watch` widget)**: Connects directly to your local [ActivityWatch](https://activitywatch.net/) server (`http://localhost:5600`) to display today's active time, coding focus ratio, 24-hour activity chart, top apps, visited websites (`aw-watcher-web`), and category breakdowns.
+  - Download ActivityWatch: [activitywatch.net](https://activitywatch.net/) · [GitHub](https://github.com/ActivityWatch/activitywatch)
+  - Syncs completed **Pomodoro** focus sessions to `aw-watcher-devspace-pomodoro` and displays today's active time inside Pomodoro Focus Mode.
+  - When hosted on HTTPS, add `cors_origins` to `aw-server.toml` (copyable snippet provided inside the widget and Settings).
+- **Tech News RSS Reader (`rss-reader` widget)**: Follow curated English & Arabic developer blogs or add custom RSS/Atom feeds with safe XML parsing, 15-minute local caching, search/filtering, and **one-click Save to Read Later**.
+- **Pomodoro Timer + Focus Mode + Ambient Soundscapes**: Fullscreen sanctuary timer with offline Web Audio ambient sounds (Rain, Night Calm, White Noise) and optional ActivityWatch session sync.
+- **Read Later (`read-later` widget)**: Categorized reading list with fast search and read/unread toggles saved in IndexedDB.
+- **Developer Tools Suite**: JSON Formatter, Regex Tester, Base64, UUID Generator, JWT Decoder, and built-in API Explorer.
 
-## Development & Static Deployment
+### Islamic & Spiritual Tools
+- **Prayer Times & Offline Adhan**: Powered by AlAdhan API with daily local cache, country/city or GPS detection, collapsible next-prayer countdown bar, granular visibility toggles, real **Makkah & Madinah Adhan** audio stored locally in IndexedDB, plus custom audio uploads.
+- **Startup Sound**: Optional gentle chime, verse, or disabled when opening a new tab.
+- **Gapless Quran Audio Player (`quran-player` widget)**: Dual-deck audio preloading for zero gap between ayahs, Surah/Page/Juz selection, 12 reciters, and centered Focus Mode listener.
+- **Daily Quran Verse / Dhikr Card**: Configurable rotation (Quran, Adhkar, both, or custom text).
+
+---
+
+## Widget Catalog (26 Widgets)
+
+| Category | Widgets |
+| --- | --- |
+| **Productivity (6)** | Todo List, Quick Notes, Bookmarks, Digital Clock, Pomodoro Timer, **ActivityWatch** |
+| **Developer (6)** | GitHub Trending, GitHub Releases, npm Package Watcher, PyPI Package Explorer, GitHub Repository Search, GitHub Profile |
+| **News (3)** | Hacker News, DEV Articles, **Tech News RSS Reader** |
+| **Information (3)** | Weather (Open-Meteo), World Clock, Prayer Times |
+| **Resources (3)** | Documentation Links, Learning Roadmaps, Cheat Sheets |
+| **Personal (5)** | Daily Goals, Quick Links, Saved Snippets, Quran Audio Player, Read Later |
+
+---
+
+## Local Storage & Privacy (IndexedDB Schema v8)
+
+DevSpace stores all data exclusively inside your browser's IndexedDB database (`DevSpaceDB`, schema v8). No personal data is sent to any DevSpace backend.
+
+| Data Category | Stored Locally | Purpose |
+| --- | --- | --- |
+| Workspaces, Widgets & Preferences | Yes | Preserves layouts, themes, language, and settings across sessions |
+| Selected & Local Wallpapers | Yes (up to 8 MB/image) | Instant startup and offline display without re-downloading |
+| Adhan Audio Files | Yes | Reliable offline Makkah/Madinah and custom Adhan playback |
+| Prayer Times & Location | Yes | Fast countdown updates and reduced external API calls |
+| RSS Feeds & External API Cache | Yes (TTL cached) | Faster loads and lower quota usage (GitHub, HN, npm, PyPI, RSS, Weather) |
+| Read Later | Yes | Saved articles and links stay strictly on your device |
+| ActivityWatch Preferences | Yes | Stores local server URL & Pomodoro sync toggle; connects directly to `localhost` |
+
+Manage quota usage, enable browser persistent storage, clear API caches, or export/import full JSON backups anytime inside **Settings → Data & Storage / Backup & Restore**.
+
+### Client-Side Safety Safeguards
+- **Safe XML Parsing**: RSS/Atom feeds are parsed locally with `DOMParser` (never injected via `innerHTML`).
+- **Strict URL Validation**: Rejects unsafe schemes (`javascript:`, `data:` links, etc.) across shortcuts, bookmarks, Read Later, RSS items, and backups; ActivityWatch connections only allow `localhost`, `127.0.0.1`, or `https://`.
+- **Zero Hardcoded Secrets**: Only public unauthenticated endpoints and user-configured local services are called.
+
+---
+
+## Getting Started
 
 ```bash
-npm install        # Install dependencies
-npm run dev        # Start local dev server on port 3000
-npm run lint       # Strict TypeScript type-checking (tsc --noEmit)
-npm run test       # Run Vitest unit & integration test suite
-npm run build      # Build static production bundle into dist/
+# Install dependencies
+npm install
+
+# Run development server (port 3000)
+npm run dev
+
+# Type-check
+npm run lint
+
+# Run unit & migration tests
+npm test -- --run
+
+# Production build
+npm run build
 ```
 
-The `dist/` output is a static single-page application ready for deployment on Vercel, Netlify, GitHub Pages, or any static host.
+See [`CHANGELOG.md`](CHANGELOG.md) for release history and [`docs/CHROME_EXTENSION.md`](docs/CHROME_EXTENSION.md) for browser installation steps.
+
+---
 
 ## License
 
-MIT — see [LICENSE](./LICENSE).
+MIT — built for developers who want a fast, calm, private start page.
