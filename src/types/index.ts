@@ -6,6 +6,7 @@ export type AppSection =
   | 'tools'
   | 'api-explorer'
   | 'library'
+  | 'activity-watch'
   | 'widget-studio'
   | 'settings';
 

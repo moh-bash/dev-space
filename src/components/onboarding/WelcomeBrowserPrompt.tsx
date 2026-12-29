@@ -24,6 +24,7 @@ import {
 import { POPULAR_COUNTRIES, detectUserLocation } from '@/src/lib/prayerTimes';
 import { t } from '@/src/lib/i18n';
 import { Button, Input } from '@/src/components/ui/Primitives';
+import { isEscapeShortcut } from '@/src/lib/keyboard';
 import { PWAInstallButton } from '@/src/components/ui/PWAInstallButton';
 
 export const BROWSER_PROMPT_STORAGE_KEY = 'devspace.browserPromptSeen';
@@ -112,7 +113,7 @@ export const WelcomeBrowserPrompt: React.FC = () => {
   useEffect(() => {
     if (!browserPromptOpen) return;
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
+      if (isEscapeShortcut(e)) {
         closeAndRemember('dismissed');
       }
     };

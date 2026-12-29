@@ -1,6 +1,7 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
 import {
+  Activity,
   ArrowLeft,
   ArrowRight,
   Bookmark,
@@ -22,6 +23,7 @@ import { useAppStore } from '@/src/stores/appStore';
 import { IconResolver } from '@/src/components/ui/IconResolver';
 import { Button } from '@/src/components/ui/Primitives';
 import { WallpaperBackdrop } from './WallpaperBackdrop';
+import { isSettingsShortcut } from '@/src/lib/keyboard';
 import { t } from '@/src/lib/i18n';
 import type { AppSection } from '@/src/types';
 
@@ -49,6 +51,17 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
   const isStartPage = activeSection === 'my-space';
   const activeWs = workspaces.find((w) => w.id === activeWorkspaceId);
 
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (isSettingsShortcut(e)) {
+        e.preventDefault();
+        setSection('settings');
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [setSection]);
+
   const dockItems: Array<{
     id: AppSection;
     label: string;
@@ -59,6 +72,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
     { id: 'tools', label: copy.navTools, Icon: Wrench },
     { id: 'api-explorer', label: copy.navApi, Icon: Terminal },
     { id: 'library', label: copy.navLibrary, Icon: Bookmark },
+    { id: 'activity-watch', label: copy.navActivityWatch, Icon: Activity },
     { id: 'widget-studio', label: copy.navStudio, Icon: Grid },
   ];
 

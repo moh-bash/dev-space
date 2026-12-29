@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  Activity,
   Bookmark,
   Code2,
   Compass,
@@ -16,6 +17,7 @@ import {
 import * as DialogPrimitive from '@radix-ui/react-dialog';
 import { bookmarkRepo, noteRepo, snippetRepo } from '@/src/database/repositories';
 import { sanitizeExternalUrl } from '@/src/lib/security';
+import { isCommandPaletteShortcut } from '@/src/lib/keyboard';
 import { useAppStore } from '@/src/stores/appStore';
 import { WIDGET_REGISTRY } from '@/src/widgets/core/registry';
 import type { AppSection, BookmarkItem, NoteItem, SnippetItem, ThemeId } from '@/src/types';
@@ -39,8 +41,11 @@ export const CommandPalette: React.FC = () => {
     switchWorkspace,
     addWidgetToActiveWorkspace,
     updatePreferences,
+    preferences,
     addToast,
   } = useAppStore();
+
+  const isAr = (preferences.language ?? 'en') === 'ar';
 
   const [query, setQuery] = useState('');
   const [selectedIndex, setSelectedIndex] = useState(0);
@@ -51,7 +56,7 @@ export const CommandPalette: React.FC = () => {
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+      if (isCommandPaletteShortcut(e)) {
         e.preventDefault();
         setCommandPaletteOpen(!commandPaletteOpen);
       }
@@ -78,19 +83,52 @@ export const CommandPalette: React.FC = () => {
     const items: PaletteAction[] = [];
 
     const navTargets: Array<{ section: AppSection; label: string; icon: React.ReactNode }> = [
-      { section: 'my-space', label: 'Go to My Space', icon: <Layers className="h-4 w-4" /> },
-      { section: 'developer-hub', label: 'Go to Developer Hub', icon: <Compass className="h-4 w-4" /> },
-      { section: 'tools', label: 'Go to Tools', icon: <Wrench className="h-4 w-4" /> },
-      { section: 'api-explorer', label: 'Go to API Explorer', icon: <Terminal className="h-4 w-4" /> },
-      { section: 'library', label: 'Go to Library', icon: <Bookmark className="h-4 w-4" /> },
-      { section: 'widget-studio', label: 'Go to Widget Studio', icon: <Plus className="h-4 w-4" /> },
-      { section: 'settings', label: 'Go to Settings', icon: <Settings className="h-4 w-4" /> },
+      {
+        section: 'my-space',
+        label: isAr ? 'الانتقال إلى صفحة البداية' : 'Go to My Space',
+        icon: <Layers className="h-4 w-4" />,
+      },
+      {
+        section: 'developer-hub',
+        label: isAr ? 'الانتقال إلى مركز المطورين' : 'Go to Developer Hub',
+        icon: <Compass className="h-4 w-4" />,
+      },
+      {
+        section: 'tools',
+        label: isAr ? 'الانتقال إلى الأدوات' : 'Go to Tools',
+        icon: <Wrench className="h-4 w-4" />,
+      },
+      {
+        section: 'api-explorer',
+        label: isAr ? 'الانتقال إلى مستكشف API' : 'Go to API Explorer',
+        icon: <Terminal className="h-4 w-4" />,
+      },
+      {
+        section: 'library',
+        label: isAr ? 'الانتقال إلى المكتبة' : 'Go to Library',
+        icon: <Bookmark className="h-4 w-4" />,
+      },
+      {
+        section: 'activity-watch',
+        label: isAr ? 'الانتقال إلى لوحة ActivityWatch' : 'Go to ActivityWatch',
+        icon: <Activity className="h-4 w-4" />,
+      },
+      {
+        section: 'widget-studio',
+        label: isAr ? 'الانتقال إلى استوديو الويدجت' : 'Go to Widget Studio',
+        icon: <Plus className="h-4 w-4" />,
+      },
+      {
+        section: 'settings',
+        label: isAr ? 'الانتقال إلى الإعدادات' : 'Go to Settings',
+        icon: <Settings className="h-4 w-4" />,
+      },
     ];
 
     for (const nav of navTargets) {
       items.push({
         id: `nav:${nav.section}`,
-        group: 'Navigation',
+        group: isAr ? 'التنقل' : 'Navigation',
         title: nav.label,
         icon: nav.icon,
         run: () => setSection(nav.section),
@@ -201,6 +239,7 @@ export const CommandPalette: React.FC = () => {
 
     return items;
   }, [
+    isAr,
     workspaces,
     bookmarks,
     snippets,
@@ -269,7 +308,11 @@ export const CommandPalette: React.FC = () => {
               type="text"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Type a command, widget, workspace, or search your Library..."
+              placeholder={
+                isAr
+                  ? 'اكتب أمراً أو اسم صفحة أو ويدجت أو ابحث في مكتبتك...'
+                  : 'Type a command, widget, workspace, or search your Library...'
+              }
               className="w-full bg-transparent text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none"
             />
             <kbd className="rounded border border-[var(--border-default)] bg-[var(--bg-secondary)] px-1.5 py-0.5 font-mono text-[11px] text-[var(--text-muted)]">
@@ -280,7 +323,7 @@ export const CommandPalette: React.FC = () => {
           <div role="listbox" aria-label="Matching commands" className="max-h-80 overflow-y-auto p-2">
             {filtered.length === 0 ? (
               <p className="py-8 text-center text-xs text-[var(--text-muted)]">
-                No matching commands or saved items.
+                {isAr ? 'لا توجد أوامر أو عناصر مطابقة.' : 'No matching commands or saved items.'}
               </p>
             ) : (
               filtered.map((action, idx) => {
@@ -293,7 +336,7 @@ export const CommandPalette: React.FC = () => {
                     aria-selected={active}
                     onMouseEnter={() => setSelectedIndex(idx)}
                     onClick={() => void execute(action)}
-                    className={`flex w-full items-center justify-between gap-3 rounded-[var(--radius-control)] px-3 py-2 text-left cursor-pointer ${
+                    className={`flex w-full items-center justify-between gap-3 rounded-[var(--radius-control)] px-3 py-2 text-start cursor-pointer ${
                       active ? 'bg-[var(--accent-primary)]/15' : 'hover:bg-[var(--bg-card)]'
                     }`}
                   >

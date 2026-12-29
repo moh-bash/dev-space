@@ -12,6 +12,7 @@ import { DeveloperHubView } from '@/src/features/developer-hub/DeveloperHubView'
 import { ToolsView } from '@/src/features/tools/ToolsView';
 import { ApiExplorerView } from '@/src/features/api-explorer/ApiExplorerView';
 import { LibraryView } from '@/src/features/library/LibraryView';
+import { ActivityWatchView } from '@/src/features/activity-watch/ActivityWatchView';
 import { WidgetStudioView } from '@/src/features/widget-studio/WidgetStudioView';
 import { SettingsView } from '@/src/features/settings/SettingsView';
 
@@ -105,6 +106,7 @@ export default function App() {
         {activeSection === 'tools' && <ToolsView />}
         {activeSection === 'api-explorer' && <ApiExplorerView />}
         {activeSection === 'library' && <LibraryView />}
+        {activeSection === 'activity-watch' && <ActivityWatchView />}
         {activeSection === 'widget-studio' && <WidgetStudioView />}
         {activeSection === 'settings' && <SettingsView />}
       </AppShell>

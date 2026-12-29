@@ -47,13 +47,13 @@ import {
   type UpdateCheckResult,
 } from '@/src/lib/chromeExtension';
 import {
-  AW_CORS_SNIPPET,
   AW_DOWNLOAD_URL,
   AW_GITHUB_URL,
   DEFAULT_AW_URL,
   isSafeActivityWatchUrl,
   normalizeAwUrl,
 } from '@/src/lib/activityWatch';
+import { AwQuickConnectGuide } from '@/src/components/activity-watch/AwQuickConnectGuide';
 import { UI_STYLE_OPTIONS } from '@/src/lib/uiStyles';
 import { t } from '@/src/lib/i18n';
 import { Button, ConfirmDialog, Input } from '@/src/components/ui/Primitives';
@@ -1185,27 +1185,7 @@ export const SettingsView: React.FC = () => {
                     />
                   </label>
                 </div>
-                <div className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-card)]/50 p-2.5 space-y-1">
-                  <div className="flex items-center justify-between text-[10px] text-[var(--text-muted)]">
-                    <span dir="ltr">aw-server.toml (CORS)</span>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        void navigator.clipboard?.writeText(AW_CORS_SNIPPET);
-                        addToast({
-                          title: isAr ? 'تم نسخ إعداد CORS' : 'CORS config copied',
-                          variant: 'success',
-                        });
-                      }}
-                      className="text-[var(--accent-primary)] hover:underline cursor-pointer"
-                    >
-                      {isAr ? 'نسخ' : 'Copy'}
-                    </button>
-                  </div>
-                  <pre dir="ltr" className="overflow-x-auto font-mono text-[10px] text-[var(--text-secondary)]">
-                    {AW_CORS_SNIPPET}
-                  </pre>
-                </div>
+                <AwQuickConnectGuide compact />
               </div>
 
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -1427,18 +1407,35 @@ export const SettingsView: React.FC = () => {
 
           {tab === 'shortcuts' && (
             <div className="space-y-3">
-              <h2 className="font-display text-sm font-semibold text-[var(--text-primary)]">
-                {isAr ? 'اختصارات لوحة المفاتيح' : 'Keyboard Shortcuts'}
-              </h2>
+              <div>
+                <h2 className="font-display text-sm font-semibold text-[var(--text-primary)]">
+                  {isAr ? 'اختصارات لوحة المفاتيح' : 'Keyboard Shortcuts'}
+                </h2>
+                <p className="mt-1 text-xs text-[var(--text-secondary)]">
+                  {isAr
+                    ? 'تعمل جميع الاختصارات بسلاسة سواء كانت لوحة المفاتيح باللغة العربية أو الإنجليزية.'
+                    : 'All shortcuts work seamlessly on both Arabic and English keyboard layouts.'}
+                </p>
+              </div>
               <div className="divide-y divide-[var(--border-subtle)] text-xs">
                 {[
                   {
                     keys: '/',
-                    action: isAr ? 'التركيز على شريط البحث في صفحة البداية' : 'Focus Start Page Search Bar',
+                    action: isAr
+                      ? 'التركيز على شريط البحث في صفحة البداية (مفتاح / أو ظ)'
+                      : 'Focus Start Page Search Bar (/ or physical Slash key)',
                   },
                   {
                     keys: 'Ctrl / Cmd + K',
-                    action: isAr ? 'فتح لوحة الأوامر السريعة' : 'Open Global Command Palette',
+                    action: isAr
+                      ? 'فتح لوحة الأوامر السريعة (K أو ن)'
+                      : 'Open Global Command Palette (K or Arabic ن)',
+                  },
+                  {
+                    keys: 'Ctrl / Cmd + ,',
+                    action: isAr
+                      ? 'فتح صفحة الإعدادات مباشرة (, أو و)'
+                      : 'Open Settings directly (, or Arabic و)',
                   },
                   {
                     keys: 'Escape',
@@ -1492,8 +1489,8 @@ export const SettingsView: React.FC = () => {
                           desc: 'عند اختيار خلفية من المعرض المجاني أو رابط HTTPS أو رفع صورة، يتم تنزيلها وحفظها على جهازك (عندما يسمح المصدر) لتفتح فوراً وبأقل استهلاك للشبكة.',
                         },
                         {
-                          title: 'ملفات الأذان الصوتية',
-                          desc: 'أصوات الأذان المكي والمدني وأي ملف صوتي ترفعه تُحفظ محلياً في IndexedDB لتعمل تلقائياً حتى دون اتصال بالإنترنت.',
+                          title: 'ملفات الأذان وصوت البداية',
+                          desc: 'أصوات الأذان المكي والمدني وآيات صوت البداية المختارة وأي ملف صوتي ترفعه تُحفظ محلياً في IndexedDB لتعمل فوراً حتى دون اتصال بالإنترنت.',
                         },
                         {
                           title: 'أوقات الصلاة والموقع',
@@ -1518,8 +1515,8 @@ export const SettingsView: React.FC = () => {
                           desc: 'Wallpapers chosen from the free gallery, pasted HTTPS URLs, or uploaded from disk are automatically downloaded and cached locally (when CORS permits) for instant offline loading.',
                         },
                         {
-                          title: 'Adhan Audio Files',
-                          desc: 'Makkah/Madinah Adhan audio and any custom audio files you upload are stored in IndexedDB for reliable offline playback.',
+                          title: 'Adhan & Startup Audio Files',
+                          desc: 'Makkah/Madinah Adhan audio, selected startup Quran ayahs, and any custom audio files you upload are stored locally in IndexedDB for instant offline playback.',
                         },
                         {
                           title: 'Prayer Times & Location',

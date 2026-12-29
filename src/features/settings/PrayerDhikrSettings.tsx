@@ -30,8 +30,11 @@ import {
   validateAudioFile,
 } from '@/src/lib/adhanAudio';
 import {
-  STARTUP_AYAHS,
+  getStartupAudioCacheId,
   playStartupSound,
+  saveStartupAyahLocally,
+  STARTUP_AUDIO_PREFIX,
+  STARTUP_AYAHS,
   stopStartupSound,
   type StartupSoundMode,
 } from '@/src/lib/startupSound';
@@ -58,6 +61,7 @@ export const PrayerDhikrSettings: React.FC = () => {
   const [detecting, setDetecting] = useState(false);
   const [playing, setPlaying] = useState(false);
   const [savingOffline, setSavingOffline] = useState(false);
+  const [savingStartupOffline, setSavingStartupOffline] = useState(false);
   const [startupPlaying, setStartupPlaying] = useState(false);
   const [audioError, setAudioError] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -96,8 +100,17 @@ export const PrayerDhikrSettings: React.FC = () => {
   );
 
   const uploadedCustomAudio = useMemo(
-    () => customAdhanAudio.filter((a) => !a.id.startsWith('builtin:')),
+    () =>
+      customAdhanAudio.filter(
+        (a) => !a.id.startsWith('builtin:') && !a.id.startsWith(STARTUP_AUDIO_PREFIX),
+      ),
     [customAdhanAudio],
+  );
+
+  const cachedStartupRecord = useMemo(
+    () =>
+      customAdhanAudio.find((a) => a.id === getStartupAudioCacheId(startupSoundAyah)) ?? null,
+    [customAdhanAudio, startupSoundAyah],
   );
 
   const activeCustomAudio = useMemo(
@@ -244,6 +257,42 @@ export const PrayerDhikrSettings: React.FC = () => {
     }
   };
 
+  const handleSaveStartupOffline = async (
+    targetAyah: string = startupSoundAyah,
+    silentIfAlreadySaved = false,
+  ) => {
+    if (
+      silentIfAlreadySaved &&
+      customAdhanAudio.some((a) => a.id === getStartupAudioCacheId(targetAyah))
+    ) {
+      return;
+    }
+    setSavingStartupOffline(true);
+    try {
+      const saved = await saveStartupAyahLocally(targetAyah);
+      await refreshAdhanAudio();
+      if (saved) {
+        addToast({
+          title: isAr ? 'تم حفظ صوت البداية محلياً' : 'Startup sound saved offline',
+          description: isAr
+            ? `${saved.name} (${Math.max(1, Math.round(saved.sizeBytes / 1024))} KB)`
+            : `${Math.max(1, Math.round(saved.sizeBytes / 1024))} KB cached locally`,
+          variant: 'success',
+        });
+      } else if (!silentIfAlreadySaved) {
+        addToast({
+          title: isAr ? 'تعذر حفظ صوت البداية محلياً' : 'Could not save startup sound offline',
+          description: isAr
+            ? 'تحقق من الاتصال بالإنترنت ثم حاول مرة أخرى.'
+            : 'Check your internet connection and try again.',
+          variant: 'warning',
+        });
+      }
+    } finally {
+      setSavingStartupOffline(false);
+    }
+  };
+
   const handleStartupPreview = async () => {
     if (startupPlaying) {
       stopStartupSound();
@@ -265,6 +314,9 @@ export const PrayerDhikrSettings: React.FC = () => {
         variant: 'error',
       });
       return;
+    }
+    if (startupSoundMode === 'ayah' && !cachedStartupRecord) {
+      window.setTimeout(() => void refreshAdhanAudio(), 1200);
     }
     window.setTimeout(() => setStartupPlaying(false), startupSoundMode === 'chime' ? 1600 : 8000);
   };
@@ -652,7 +704,12 @@ export const PrayerDhikrSettings: React.FC = () => {
               <button
                 key={id}
                 type="button"
-                onClick={() => void updatePreferences({ startupSoundMode: id })}
+                onClick={() => {
+                  void updatePreferences({ startupSoundMode: id });
+                  if (id === 'ayah') {
+                    void handleSaveStartupOffline(startupSoundAyah, true);
+                  }
+                }}
                 className={`flex items-center justify-center gap-2 rounded-xl border px-3 py-2.5 text-xs font-medium cursor-pointer transition-all ${
                   active
                     ? 'border-[var(--accent-primary)] bg-[var(--accent-primary)]/14 text-[var(--accent-primary)] shadow-sm'
@@ -675,7 +732,11 @@ export const PrayerDhikrSettings: React.FC = () => {
                 </span>
                 <select
                   value={startupSoundAyah}
-                  onChange={(e) => void updatePreferences({ startupSoundAyah: e.target.value })}
+                  onChange={(e) => {
+                    const nextAyah = e.target.value;
+                    void updatePreferences({ startupSoundAyah: nextAyah });
+                    void handleSaveStartupOffline(nextAyah, true);
+                  }}
                   className="mt-1 h-9 w-full rounded-[var(--radius-control)] border border-[var(--border-default)] bg-[var(--bg-card)] px-2.5 text-xs text-[var(--text-primary)]"
                 >
                   {STARTUP_AYAHS.map((a) => (
@@ -724,6 +785,60 @@ export const PrayerDhikrSettings: React.FC = () => {
                     ? 'معاينة الصوت'
                     : 'Preview Sound'}
               </Button>
+            </div>
+
+            {/* Offline Local Save Status */}
+            <div className="sm:col-span-2 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-card)]/60 px-3 py-2 text-xs">
+              <div className="flex items-center gap-2 text-[var(--text-secondary)]">
+                {startupSoundMode === 'chime' ? (
+                  <>
+                    <CheckCircle2 className="h-3.5 w-3.5 text-[var(--status-success)]" />
+                    <span className="text-[var(--text-primary)]">
+                      {isAr
+                        ? 'نغمة مدمجة تعمل محلياً دائماً دون إنترنت'
+                        : 'Built-in tone always works offline'}
+                    </span>
+                  </>
+                ) : savingStartupOffline ? (
+                  <>
+                    <Loader2 className="h-3.5 w-3.5 animate-spin text-[var(--accent-primary)]" />
+                    <span>
+                      {isAr
+                        ? 'جارٍ تنزيل وحفظ صوت البداية محلياً...'
+                        : 'Saving startup sound locally...'}
+                    </span>
+                  </>
+                ) : cachedStartupRecord ? (
+                  <>
+                    <CheckCircle2 className="h-3.5 w-3.5 text-[var(--status-success)]" />
+                    <span className="text-[var(--text-primary)]">
+                      {isAr
+                        ? 'محفوظ محلياً للعمل دون إنترنت'
+                        : 'Saved locally for offline startup'}
+                    </span>
+                    <span className="font-mono text-[10px] text-[var(--text-muted)]">
+                      ({Math.max(1, Math.round(cachedStartupRecord.sizeBytes / 1024))} KB)
+                    </span>
+                  </>
+                ) : (
+                  <span>
+                    {isAr
+                      ? 'احفظ هذه الآية محلياً لتعمل فوراً دون إنترنت.'
+                      : 'Save this ayah locally for instant offline playback.'}
+                  </span>
+                )}
+              </div>
+              {startupSoundMode === 'ayah' && !cachedStartupRecord && (
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  disabled={savingStartupOffline}
+                  onClick={() => void handleSaveStartupOffline(startupSoundAyah)}
+                >
+                  <Download className="h-3.5 w-3.5" />
+                  {isAr ? 'حفظ محلياً' : 'Save Offline'}
+                </Button>
+              )}
             </div>
           </div>
         )}

@@ -11,6 +11,7 @@ import {
 } from '@/src/lib/searchEngines';
 import { SearchEngineIcon } from './SearchEngineIcon';
 import { CustomEnginesModal } from './CustomEnginesModal';
+import { isEditableTarget, isSearchFocusShortcut } from '@/src/lib/keyboard';
 import { t } from '@/src/lib/i18n';
 
 export const StartSearchBar: React.FC = () => {
@@ -39,20 +40,10 @@ export const StartSearchBar: React.FC = () => {
     [defaultSearchEngineId, customEngines],
   );
 
-  // Focus search input when user presses '/' outside editable elements
+  // Focus search input when user presses '/' (physical Slash key works in Arabic & English layouts)
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key !== '/' || e.metaKey || e.ctrlKey || e.altKey) return;
-      const target = e.target as HTMLElement | null;
-      if (
-        target &&
-        (target.tagName === 'INPUT' ||
-          target.tagName === 'TEXTAREA' ||
-          target.tagName === 'SELECT' ||
-          target.isContentEditable)
-      ) {
-        return;
-      }
+      if (!isSearchFocusShortcut(e) || isEditableTarget(e.target)) return;
       e.preventDefault();
       inputRef.current?.focus();
     };

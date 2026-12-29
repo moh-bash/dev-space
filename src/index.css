@@ -380,6 +380,29 @@ html[dir="rtl"] .ds-toast-progress {
   transform-origin: right center;
 }
 
+@keyframes ds-offline-wave {
+  0% {
+    transform: scale(0.95);
+    opacity: 0.6;
+  }
+  70% {
+    transform: scale(2.05);
+    opacity: 0;
+  }
+  100% {
+    transform: scale(2.05);
+    opacity: 0;
+  }
+}
+
+.ds-offline-wave {
+  animation: ds-offline-wave 2.4s cubic-bezier(0.22, 0.61, 0.36, 1) infinite;
+}
+
+.ds-offline-wave-delayed {
+  animation: ds-offline-wave 2.4s cubic-bezier(0.22, 0.61, 0.36, 1) 1.2s infinite;
+}
+
 /* Subtle custom scrollbars matching Dark Premium aesthetic */
 ::-webkit-scrollbar {
   width: 6px;

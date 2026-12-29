@@ -1,3 +1,6 @@
+import { adhanAudioRepo } from '@/src/database/repositories';
+import type { StoredAudioRecord } from '@/src/types';
+
 export type StartupSoundMode = 'off' | 'chime' | 'ayah';
 
 export interface StartupAyahOption {
@@ -7,6 +10,9 @@ export interface StartupAyahOption {
   textAr: string;
   audioUrl: string;
 }
+
+export const STARTUP_AUDIO_PREFIX = 'startup:';
+const MAX_STARTUP_AUDIO_BYTES = 4 * 1024 * 1024; // 4 MB
 
 export const STARTUP_AYAHS: StartupAyahOption[] = [
   {
@@ -38,6 +44,71 @@ export const STARTUP_AYAHS: StartupAyahOption[] = [
     audioUrl: 'https://cdn.islamic.network/quran/audio/128/ar.alafasy/262.mp3',
   },
 ];
+
+export function getStartupAudioCacheId(ayahId: string): string {
+  return `${STARTUP_AUDIO_PREFIX}${ayahId}`;
+}
+
+export async function getCachedStartupAyah(
+  ayahId: string,
+): Promise<StoredAudioRecord | undefined> {
+  try {
+    return await adhanAudioRepo.get(getStartupAudioCacheId(ayahId));
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * Downloads a startup Quran ayah MP3 and persists it locally inside IndexedDB
+ * so new tabs play instantly without internet access.
+ */
+export async function saveStartupAyahLocally(
+  ayahId: string,
+): Promise<StoredAudioRecord | null> {
+  const ayah = STARTUP_AYAHS.find((a) => a.id === ayahId) ?? STARTUP_AYAHS[0];
+  const existing = await getCachedStartupAyah(ayah.id);
+  if (existing && existing.dataUrl.startsWith('data:audio/')) {
+    return existing;
+  }
+
+  try {
+    const response = await fetch(ayah.audioUrl, { redirect: 'follow' });
+    if (!response.ok) return null;
+    const blob = await response.blob();
+    if (blob.size < 1_000 || blob.size > MAX_STARTUP_AUDIO_BYTES) return null;
+
+    const dataUrl = await new Promise<string>((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => {
+        const result = typeof reader.result === 'string' ? reader.result : '';
+        if (result.startsWith('data:audio/')) {
+          resolve(result);
+        } else {
+          const base64Part = result.split(',')[1];
+          if (base64Part) resolve(`data:audio/mpeg;base64,${base64Part}`);
+          else reject(new Error('Invalid audio encoding'));
+        }
+      };
+      reader.onerror = () => reject(new Error('Unable to read startup audio blob'));
+      reader.readAsDataURL(blob);
+    });
+
+    const { db } = await import('@/src/database/db');
+    const record: StoredAudioRecord = {
+      id: getStartupAudioCacheId(ayah.id),
+      name: ayah.labelAr,
+      mimeType: 'audio/mpeg',
+      dataUrl,
+      sizeBytes: blob.size,
+      createdAt: Date.now(),
+    };
+    await db.adhanAudio.put(record);
+    return record;
+  } catch {
+    return null;
+  }
+}
 
 let activeStartupAudio: HTMLAudioElement | null = null;
 let sessionPlayed = false;
@@ -92,12 +163,26 @@ export function playStartupChime(volume = 0.6): boolean {
   }
 }
 
+async function playAudioSource(src: string, volume: number): Promise<void> {
+  const audio = new Audio(src);
+  audio.volume = volume;
+  audio.preload = 'auto';
+  activeStartupAudio = audio;
+  audio.addEventListener('ended', () => {
+    if (activeStartupAudio === audio) activeStartupAudio = null;
+  });
+  audio.addEventListener('error', () => {
+    if (activeStartupAudio === audio) activeStartupAudio = null;
+  });
+  await audio.play();
+}
+
 export async function playStartupSound(opts: {
   mode: StartupSoundMode;
   ayahId?: string;
   volume?: number;
   preview?: boolean;
-}): Promise<{ ok: boolean; blockedByAutoplay?: boolean }> {
+}): Promise<{ ok: boolean; usedOfflineCache?: boolean; blockedByAutoplay?: boolean }> {
   const { mode, ayahId = '1:1', volume = 0.6, preview = false } = opts;
   if (mode === 'off') return { ok: true };
   if (!preview && sessionPlayed) return { ok: true };
@@ -108,24 +193,24 @@ export async function playStartupSound(opts: {
   if (mode === 'chime') {
     const ok = playStartupChime(vol);
     if (!preview && ok) sessionPlayed = true;
-    return { ok };
+    return { ok, usedOfflineCache: true };
   }
 
   const ayah = STARTUP_AYAHS.find((a) => a.id === ayahId) ?? STARTUP_AYAHS[0];
+  const localCopy = await getCachedStartupAyah(ayah.id);
+
   try {
-    const audio = new Audio(ayah.audioUrl);
-    audio.volume = vol;
-    audio.preload = 'auto';
-    activeStartupAudio = audio;
-    audio.addEventListener('ended', () => {
-      if (activeStartupAudio === audio) activeStartupAudio = null;
-    });
-    audio.addEventListener('error', () => {
-      if (activeStartupAudio === audio) activeStartupAudio = null;
-    });
-    await audio.play();
+    if (localCopy?.dataUrl) {
+      await playAudioSource(localCopy.dataUrl, vol);
+      if (!preview) sessionPlayed = true;
+      return { ok: true, usedOfflineCache: true };
+    }
+
+    await playAudioSource(ayah.audioUrl, vol);
     if (!preview) sessionPlayed = true;
-    return { ok: true };
+    // Opportunistically cache locally in IndexedDB so future opens work offline
+    void saveStartupAyahLocally(ayah.id);
+    return { ok: true, usedOfflineCache: false };
   } catch (err) {
     activeStartupAudio = null;
     const blockedByAutoplay =

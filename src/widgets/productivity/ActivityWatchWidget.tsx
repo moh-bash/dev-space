@@ -1,15 +1,12 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import {
   Activity,
-  Check,
-  Copy,
   Download,
   ExternalLink,
   RefreshCw,
   Settings2,
 } from 'lucide-react';
 import {
-  AW_CORS_SNIPPET,
   AW_DOWNLOAD_URL,
   AW_GITHUB_URL,
   DEFAULT_AW_URL,
@@ -20,6 +17,7 @@ import {
   type AwCategoryId,
   type AwFetchResult,
 } from '@/src/lib/activityWatch';
+import { AwQuickConnectGuide } from '@/src/components/activity-watch/AwQuickConnectGuide';
 import { useAppStore } from '@/src/stores/appStore';
 import { Button, Input, Modal } from '@/src/components/ui/Primitives';
 import type { WidgetProps } from '@/src/types';
@@ -47,7 +45,6 @@ export const ActivityWatchWidget: React.FC<WidgetProps> = ({ refreshSignal }) =>
   const [tab, setTab] = useState<ViewTab>('apps');
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [urlDraft, setUrlDraft] = useState(serverUrl);
-  const [copiedCors, setCopiedCors] = useState(false);
 
   const loadData = useCallback(async () => {
     setLoading(true);
@@ -63,16 +60,6 @@ export const ActivityWatchWidget: React.FC<WidgetProps> = ({ refreshSignal }) =>
     }, 60_000);
     return () => window.clearInterval(interval);
   }, [loadData, refreshSignal]);
-
-  const handleCopyCors = () => {
-    void navigator.clipboard?.writeText(AW_CORS_SNIPPET);
-    setCopiedCors(true);
-    window.setTimeout(() => setCopiedCors(false), 1800);
-    addToast({
-      title: isAr ? 'تم نسخ إعداد CORS' : 'CORS config copied',
-      variant: 'success',
-    });
-  };
 
   const handleSaveSettings = (e: React.FormEvent) => {
     e.preventDefault();
@@ -119,25 +106,7 @@ export const ActivityWatchWidget: React.FC<WidgetProps> = ({ refreshSignal }) =>
           </div>
         </div>
 
-        <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-card)]/60 p-2.5 space-y-1.5">
-          <div className="flex items-center justify-between gap-2">
-            <span className="font-mono text-[10px] text-[var(--text-muted)]">aw-server.toml</span>
-            <button
-              type="button"
-              onClick={handleCopyCors}
-              className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[10px] font-medium text-[var(--accent-primary)] hover:bg-[var(--accent-primary)]/12 cursor-pointer"
-            >
-              {copiedCors ? <Check className="h-3 w-3" /> : <Copy className="h-3 w-3" />}
-              {copiedCors ? (isAr ? 'تم النسخ' : 'Copied') : isAr ? 'نسخ' : 'Copy'}
-            </button>
-          </div>
-          <pre
-            dir="ltr"
-            className="overflow-x-auto rounded bg-[var(--bg-secondary)] p-2 font-mono text-[10px] leading-relaxed text-[var(--text-secondary)]"
-          >
-            {AW_CORS_SNIPPET}
-          </pre>
-        </div>
+        <AwQuickConnectGuide compact />
       </div>
 
       <div className="flex flex-wrap items-center gap-1.5">
@@ -450,27 +419,7 @@ export const ActivityWatchWidget: React.FC<WidgetProps> = ({ refreshSignal }) =>
             />
           </label>
 
-          <div className="space-y-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-secondary)]/45 p-3">
-            <div className="flex items-center justify-between">
-              <span className="font-medium text-[var(--text-primary)]">
-                {isAr ? 'إعداد CORS لملف aw-server.toml' : 'CORS snippet (aw-server.toml)'}
-              </span>
-              <button
-                type="button"
-                onClick={handleCopyCors}
-                className="inline-flex items-center gap-1 text-[11px] font-medium text-[var(--accent-primary)] cursor-pointer"
-              >
-                {copiedCors ? <Check className="h-3 w-3" /> : <Copy className="h-3 w-3" />}
-                {copiedCors ? (isAr ? 'تم النسخ' : 'Copied') : isAr ? 'نسخ' : 'Copy'}
-              </button>
-            </div>
-            <pre dir="ltr" className="overflow-x-auto rounded bg-[var(--bg-card)] p-2 font-mono text-[10px] text-[var(--text-secondary)]">
-              {AW_CORS_SNIPPET}
-            </pre>
-            <p className="text-[10px] text-[var(--text-muted)]" dir="ltr">
-              Windows: %LOCALAPPDATA%\activitywatch\activitywatch\aw-server\aw-server.toml
-            </p>
-          </div>
+          <AwQuickConnectGuide compact />
 
           <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
             <div className="flex items-center gap-2">

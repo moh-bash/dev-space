@@ -20,6 +20,7 @@ export interface Translations {
   navTools: string;
   navApi: string;
   navLibrary: string;
+  navActivityWatch: string;
   navStudio: string;
   navSettings: string;
   backToStart: string;
@@ -260,6 +261,7 @@ const EN: Translations = {
   navTools: 'Tools',
   navApi: 'API',
   navLibrary: 'Library',
+  navActivityWatch: 'Activity',
   navStudio: 'Studio',
   navSettings: 'Settings',
   backToStart: 'Back to Start',
@@ -492,6 +494,7 @@ const AR: Translations = {
   navTools: 'الأدوات',
   navApi: 'API',
   navLibrary: 'المكتبة',
+  navActivityWatch: 'النشاط',
   navStudio: 'الاستوديو',
   navSettings: 'الإعدادات',
   backToStart: 'العودة للبداية',
